@@ -1,0 +1,138 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { font-family: 'DM Sans', 'Hind Siliguri', sans-serif; color: #15392d; background: #f8fafc; font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+html { min-width: 320px; scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: #f8fafc; }
+button, input, select { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+::selection { background: #bbf7d0; color: #064e3b; }
+.font-bangla { font-family: 'Hind Siliguri', sans-serif; }
+.grid-noise { background-image: radial-gradient(rgba(6,95,70,.07) .65px, transparent .65px); background-size: 12px 12px; }
+.sound-wave span { display: inline-block; width: 3px; border-radius: 99px; background: currentColor; animation: wave .7s ease-in-out infinite; }
+.sound-wave span:nth-child(2) { animation-delay: .1s; }
+.sound-wave span:nth-child(3) { animation-delay: .2s; }
+.sound-wave span:nth-child(4) { animation-delay: .3s; }
+.sound-wave span:nth-child(5) { animation-delay: .15s; }
+@keyframes wave { 0%,100% { height: 5px; } 50% { height: 15px; } }
+@keyframes float-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes weather-ray-rotate { to { transform: rotate(360deg); } }
+@keyframes weather-sun-pulse { 0%,100% { filter: drop-shadow(0 0 2px rgba(245,158,11,.25)); transform: scale(1); } 50% { filter: drop-shadow(0 0 8px rgba(245,158,11,.48)); transform: scale(1.05); } }
+@keyframes weather-cloud-drift { 0%,100% { transform: translateX(-2px); } 50% { transform: translateX(3px); } }
+@keyframes weather-rain-fall { 0% { opacity: 0; transform: translateY(-4px); } 25% { opacity: 1; } 100% { opacity: .15; transform: translateY(8px); } }
+@keyframes weather-lightning-flash { 0%,72%,76%,100% { opacity: .25; } 74%,78% { opacity: 1; } }
+@keyframes weather-fog-drift { 0%,100% { transform: translateX(-3px); opacity: .55; } 50% { transform: translateX(4px); opacity: 1; } }
+@keyframes weather-scene-beams { to { transform: rotate(360deg); } }
+@keyframes weather-scene-glow { 0%,100% { transform: scale(.96); opacity: .7; } 50% { transform: scale(1.05); opacity: 1; } }
+@keyframes weather-scene-particle { 0%,100% { transform: translate3d(0,0,0); opacity: .3; } 50% { transform: translate3d(8px,-13px,0); opacity: .85; } }
+@keyframes weather-scene-twinkle { 0%,100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.25); } }
+@keyframes weather-scene-cloud-drift { 0%,100% { transform: translateX(-5%); } 50% { transform: translateX(5%); } }
+@keyframes weather-scene-mist-drift { 0%,100% { transform: translateX(-8%); } 50% { transform: translateX(8%); } }
+@keyframes weather-scene-rain-fall { from { transform: translate3d(0,-18%,0) rotate(14deg); opacity: 0; } 15% { opacity: .45; } to { transform: translate3d(-18px,150%,0) rotate(14deg); opacity: 0; } }
+@keyframes weather-scene-flash { 0%,87%,91%,100% { opacity: 0; } 88%,90% { opacity: .55; } }
+@keyframes earnings-bar-enter { from { transform: scaleY(0); opacity: .2; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes earnings-trend-enter { from { stroke-dashoffset: 180; opacity: .2; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes market-price-slide { to { transform: translate3d(-50%, 0, 0); } }
+.market-price-viewport { overflow-x: clip; overflow-y: visible; }
+.market-price-track { display: flex; width: max-content; will-change: transform; animation: market-price-slide 42s linear infinite; }
+.market-price-carousel:hover .market-price-track,
+.market-price-carousel:focus-within .market-price-track,
+.market-price-carousel:active .market-price-track { animation-play-state: paused; }
+.weather-sun-rays { transform-origin: 50px 50px; animation: weather-ray-rotate 32s linear infinite; }
+.weather-sun-core { transform-origin: 50px 50px; animation: weather-sun-pulse 4s ease-in-out infinite; }
+.weather-cloud { animation: weather-cloud-drift 5s ease-in-out infinite; }
+.cloud-back { animation-duration: 6s; }
+.cloud-front { animation-delay: -.8s; }
+.weather-rain-drop { animation: weather-rain-fall .9s ease-in infinite; }
+.drop-two { animation-delay: .3s; }
+.drop-three { animation-delay: .6s; }
+.weather-lightning { animation: weather-lightning-flash 3.2s ease-in-out infinite; }
+.weather-fog-lines { animation: weather-fog-drift 4s ease-in-out infinite; }
+.weather-scene-sunbeams { position: absolute; inset: -85%; opacity: .46; background: repeating-linear-gradient(118deg, transparent 0 7%, rgba(255,255,255,.2) 8% 9%, transparent 10% 18%); animation: weather-scene-beams 72s linear infinite; }
+.weather-scene-sun-glow, .weather-scene-moon-glow { position: absolute; top: -7rem; right: 7%; width: 20rem; height: 20rem; border-radius: 50%; filter: blur(2px); animation: weather-scene-glow 9s ease-in-out infinite; }
+.weather-scene-sun-glow { background: radial-gradient(circle, rgba(251,191,36,.38), rgba(251,191,36,.1) 40%, transparent 70%); }
+.weather-scene-particles { position: absolute; inset: 0; }
+.weather-scene-particles i { position: absolute; left: 12%; top: 30%; width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 0 12px rgba(245,158,11,.75); animation: weather-scene-particle 9s ease-in-out infinite; }
+.weather-scene-particles i:nth-child(2) { left: 28%; top: 75%; animation-delay: -3s; }
+.weather-scene-particles i:nth-child(3) { left: 48%; top: 24%; animation-delay: -6s; }
+.weather-scene-particles i:nth-child(4) { left: 64%; top: 65%; animation-delay: -1s; }
+.weather-scene-particles i:nth-child(5) { left: 82%; top: 42%; animation-delay: -5s; }
+.weather-scene-particles i:nth-child(6) { left: 93%; top: 78%; animation-delay: -2s; }
+.weather-scene-moon-glow { top: -9rem; right: 5%; background: radial-gradient(circle, rgba(167,243,208,.22), rgba(99,102,241,.12) 42%, transparent 72%); }
+.weather-scene-stars { position: absolute; inset: 0; width: 100%; height: 100%; fill: #ecfeff; }
+.weather-scene-stars circle { transform-box: fill-box; transform-origin: center; animation: weather-scene-twinkle 3s ease-in-out infinite; }
+.weather-scene-stars circle:nth-child(3n) { animation-delay: -1.2s; }
+.weather-scene-stars circle:nth-child(3n + 1) { animation-delay: -2.1s; }
+.weather-scene-moon { position: absolute; top: -1.75rem; right: 8%; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: #ecfeff; box-shadow: 0 0 28px rgba(167,243,208,.44), 0 0 72px rgba(129,140,248,.2); }
+.weather-scene-clouds, .weather-scene-mist, .weather-scene-rain { position: absolute; inset: 0; overflow: hidden; }
+.cloud-layer { position: absolute; left: -12%; width: 124%; height: 5.5rem; border-radius: 50%; filter: blur(16px); background: linear-gradient(90deg, transparent, rgba(255,255,255,.42) 24%, rgba(255,255,255,.62) 52%, rgba(255,255,255,.28) 78%, transparent); animation: weather-scene-cloud-drift 34s ease-in-out infinite; }
+.cloud-layer-one { top: 8%; }
+.cloud-layer-two { top: 40%; height: 7rem; opacity: .65; animation-duration: 46s; animation-direction: reverse; }
+.cloud-layer-three { top: 74%; height: 4rem; opacity: .45; animation-duration: 39s; animation-delay: -12s; }
+.mist-band { position: absolute; left: -20%; width: 140%; height: 2rem; border-radius: 50%; filter: blur(12px); background: rgba(255,255,255,.43); animation: weather-scene-mist-drift 24s ease-in-out infinite; }
+.mist-band-one { top: 12%; }
+.mist-band-two { top: 34%; opacity: .65; animation-duration: 31s; animation-direction: reverse; }
+.mist-band-three { top: 58%; opacity: .48; animation-duration: 27s; animation-delay: -9s; }
+.mist-band-four { top: 82%; opacity: .7; animation-duration: 35s; animation-direction: reverse; }
+.weather-scene-rain i { position: absolute; top: -30%; width: 1px; height: 1.5rem; background: linear-gradient(transparent, rgba(226,232,240,.58)); animation: weather-scene-rain-fall 2.2s linear infinite; }
+.weather-scene-rain i:nth-child(2n) { animation-duration: 2.8s; }
+.weather-scene-rain i:nth-child(3n) { animation-delay: -1.5s; animation-duration: 1.9s; }
+.weather-scene-rain i:nth-child(4n) { animation-delay: -.8s; }
+.weather-scene-rain i:nth-child(1) { left: 5%; }
+.weather-scene-rain i:nth-child(2) { left: 13%; }
+.weather-scene-rain i:nth-child(3) { left: 21%; }
+.weather-scene-rain i:nth-child(4) { left: 29%; }
+.weather-scene-rain i:nth-child(5) { left: 37%; }
+.weather-scene-rain i:nth-child(6) { left: 45%; }
+.weather-scene-rain i:nth-child(7) { left: 53%; }
+.weather-scene-rain i:nth-child(8) { left: 61%; }
+.weather-scene-rain i:nth-child(9) { left: 69%; }
+.weather-scene-rain i:nth-child(10) { left: 77%; }
+.weather-scene-rain i:nth-child(11) { left: 85%; }
+.weather-scene-rain i:nth-child(12) { left: 93%; }
+.weather-scene-rain i:nth-child(13) { left: 17%; animation-delay: -2s; }
+.weather-scene-rain i:nth-child(14) { left: 73%; animation-delay: -2.4s; }
+.weather-scene-lightning { position: absolute; inset: 0; background: radial-gradient(ellipse at 68% 28%, rgba(226,232,240,.28), transparent 48%); animation: weather-scene-flash 7s ease-in-out infinite; }
+.weather-scene-edge-glow { position: absolute; inset: 0; background: radial-gradient(ellipse at 0% 100%, rgba(16,185,129,.2), transparent 50%); }
+.earnings-bar-group { cursor: pointer; transition: opacity .3s ease; }
+.earnings-bar-stack { transform-box: fill-box; transform-origin: center bottom; animation: earnings-bar-enter .65s cubic-bezier(.2,.8,.2,1) backwards; transition: transform .3s ease, filter .3s ease; }
+.earnings-bar-group:hover .earnings-bar-stack, .earnings-bar-group:focus-visible .earnings-bar-stack { transform: scaleY(1.05); filter: drop-shadow(0 3px 4px rgba(5,150,105,.2)); }
+.earnings-bar-group:focus-visible { outline: none; }
+.earnings-bar-group:focus-visible .earnings-bar-stack { filter: drop-shadow(0 0 4px rgba(5,150,105,.72)); }
+.earnings-trend-line { stroke-dasharray: 7 5; stroke-dashoffset: 180; animation: earnings-trend-enter .9s ease-out .25s both; transition: opacity .3s ease; }
+.earnings-trend-node { transform-box: fill-box; transform-origin: center; transition: transform .3s ease, opacity .3s ease; }
+.earnings-trend-node:hover { transform: scale(1.25); }
+.animate-float-in { animation: float-in .28s ease-out both; }
+.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #d6e3dc; border-radius: 99px; }
+input[type='range'] { accent-color: #15803d; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  .weather-scene-sunbeams, .weather-scene-sun-glow, .weather-scene-particles i, .weather-scene-stars circle,
+  .cloud-layer, .mist-band, .weather-scene-rain i, .weather-scene-lightning { animation: none !important; }
+  .earnings-bar-stack, .earnings-trend-line { animation: none !important; }
+  .market-price-viewport { overflow-x: auto; }
+  .market-price-track { animation: none !important; transform: none; }
+  .market-price-duplicate { display: none; }
+}
+@media print {
+  html.print-input-receipt body * { visibility: hidden !important; }
+  html.print-input-receipt #input-order-receipt,
+  html.print-input-receipt #input-order-receipt * { visibility: visible !important; }
+  html.print-input-receipt #input-order-receipt {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    color: #111827 !important;
+    box-shadow: none !important;
+  }
+  html.print-input-receipt #input-order-receipt table { min-width: 0 !important; font-size: 9pt !important; }
+  html.print-input-receipt #input-order-receipt th,
+  html.print-input-receipt #input-order-receipt td { padding: 6px 4px !important; }
+  @page { margin: 14mm; }
+}
