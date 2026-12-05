@@ -3,7 +3,7 @@ import { AmbientLight, Box3, DirectionalLight, Group, IcosahedronGeometry, Mesh,
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const MODEL_PATH = '/models/planet.glb';
+const MODEL_PATH = `${import.meta.env.BASE_URL}models/planet.glb`;
 
 class SceneErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };

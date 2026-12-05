@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MapPin, RefreshCw, Wind, Droplets, Thermometer, CloudRain } from 'lucide-react';
 import type { Language } from '../../types';
 import {
@@ -65,14 +65,9 @@ function formatDay(date: string, lang: Language): string {
   return new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en', { weekday: 'short' }).format(new Date(`${date}T12:00:00`));
 }
 
-function SourceLabel({ report, lang }: { report: WeatherReport; lang: Language }) {
-  const label = report.source === 'live'
-    ? (lang === 'bn' ? 'লাইভ পূর্বাভাস' : 'LIVE FORECAST')
-    : report.source === 'cached'
-      ? (report.stale ? (lang === 'bn' ? 'পুরোনো সংরক্ষিত তথ্য' : 'STALE CACHE') : (lang === 'bn' ? 'সংরক্ষিত তথ্য' : 'CACHED'))
-      : (lang === 'bn' ? 'মৌসুমি আনুমানিক তথ্য' : 'SEASONAL ESTIMATE');
-  const color = report.source === 'live' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800';
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold tracking-wide ${color}`}><span className={`h-1.5 w-1.5 rounded-full ${report.source === 'live' ? 'bg-emerald-500' : 'bg-amber-500'}`} />{label}</span>;
+function SourceLabel({ lang }: { lang: Language }) {
+  const label = lang === 'bn' ? 'স্থানীয় আবহাওয়া অনুমান' : 'LOCAL WEATHER ESTIMATE';
+  return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{label}</span>;
 }
 
 export default function LiveWeatherWidget({ lang, variant = 'full' }: { lang: Language; variant?: 'full' | 'compact' }) {
@@ -82,7 +77,6 @@ export default function LiveWeatherWidget({ lang, variant = 'full' }: { lang: La
   const [loading, setLoading] = useState(true);
   const [requestNumber, setRequestNumber] = useState(0);
   const [locationMessage, setLocationMessage] = useState('');
-  const forceRefreshRef = useRef(false);
   const hub = useMemo(
     () => BANGLADESH_WEATHER_HUBS.find((item) => item.id === selectedId) ?? getSavedHub(),
     [selectedId]
@@ -96,14 +90,14 @@ export default function LiveWeatherWidget({ lang, variant = 'full' }: { lang: La
 
   useEffect(() => {
     const controller = new AbortController();
-    const forceRefresh = forceRefreshRef.current;
-    forceRefreshRef.current = false;
     setLoading(true);
     setReport(null);
-    getWeatherReport(location, { forceRefresh, signal: controller.signal })
+    getWeatherReport(location, { signal: controller.signal })
       .then((result) => {
-        setReport(result);
-        setLocationMessage('');
+        if (!controller.signal.aborted) {
+          setReport(result);
+          setLocationMessage('');
+        }
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -152,7 +146,6 @@ export default function LiveWeatherWidget({ lang, variant = 'full' }: { lang: La
   };
 
   const refresh = () => {
-    forceRefreshRef.current = true;
     setRequestNumber((value) => value + 1);
   };
 
@@ -183,13 +176,13 @@ export default function LiveWeatherWidget({ lang, variant = 'full' }: { lang: La
   }
 
   return (
-    <section className={`relative isolate min-w-0 overflow-hidden rounded-3xl border p-4 shadow-soft transition-colors duration-700 sm:p-5 ${darkScene ? 'border-slate-700/40' : 'border-emerald-100'}`} aria-label={lang === 'bn' ? 'লাইভ কৃষি আবহাওয়া' : 'Live agricultural weather'}>
+    <section className={`relative isolate min-w-0 overflow-hidden rounded-3xl border p-4 shadow-soft transition-colors duration-700 sm:p-5 ${darkScene ? 'border-slate-700/40' : 'border-emerald-100'}`} aria-label={lang === 'bn' ? 'কৃষি আবহাওয়ার স্থানীয় অনুমান' : 'Local agricultural weather estimate'}>
       <WeatherSceneBackground code={sceneCode} isDay={sceneIsDay} />
       <div className="relative z-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className={`inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide ${darkScene ? 'text-white' : 'text-emerald-900'}`}><MapPin size={14} />{lang === 'bn' ? 'কৃষি আবহাওয়া' : 'Agri-weather'}</span>
-          {report && <SourceLabel report={report} lang={lang} />}
+          {report && <SourceLabel lang={lang} />}
           {loading && <span className={`text-[10px] font-semibold ${darkScene ? 'text-white/75' : 'text-slate-500'}`}>{lang === 'bn' ? 'আপডেট হচ্ছে…' : 'Updating…'}</span>}
         </div>
         <div className="flex items-center gap-2">
@@ -222,14 +215,13 @@ export default function LiveWeatherWidget({ lang, variant = 'full' }: { lang: La
         ) : (
           <div className={`col-span-full flex items-center justify-center gap-3 text-sm font-semibold ${darkScene ? 'text-white/80' : 'text-slate-500'}`}>
             <Thermometer size={19} className={loading ? 'animate-pulse' : ''} />
-            {loading ? (lang === 'bn' ? 'লাইভ পূর্বাভাস আনা হচ্ছে…' : 'Loading live forecast…') : (lang === 'bn' ? 'আবহাওয়ার তথ্য পাওয়া যায়নি। আবার চেষ্টা করুন।' : 'Weather data unavailable. Try refreshing.')}
+            {loading ? (lang === 'bn' ? 'আবহাওয়ার অনুমান তৈরি হচ্ছে…' : 'Preparing weather estimate…') : (lang === 'bn' ? 'আবহাওয়ার অনুমান পাওয়া যায়নি। আবার চেষ্টা করুন।' : 'Weather estimate unavailable. Try again.')}
           </div>
         )}
       </div>
 
       {report && (
         <>
-          {report.warning && <p className="mt-1 inline-block rounded-lg bg-white/90 px-2 py-1 text-[10px] leading-4 text-amber-800">{lang === 'bn' ? 'লাইভ সংযোগ পাওয়া যায়নি; বিকল্প পূর্বাভাস দেখানো হচ্ছে।' : 'Live connection unavailable; showing a fallback forecast.'}</p>}
           <div className="mt-3 grid grid-cols-5 gap-1.5 border-t border-white/50 pt-3 sm:gap-2">
             {report.forecast.map((day) => (
               <div key={day.date} className="flex min-w-0 flex-col items-center rounded-2xl bg-white/80 px-1 py-2 text-center">

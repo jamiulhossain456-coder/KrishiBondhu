@@ -5,7 +5,8 @@ import { t } from '../lib/i18n';
 import { marketPrices } from '../data/mockData';
 import LiveWeatherWidget from '../components/weather/LiveWeatherWidget';
 import SeasonalEarningsCard from '../components/home/SeasonalEarningsCard';
-import { Card, PrimaryButton, SectionTitle, SmallTag } from '../components/ui';
+import ServiceShowcase from '../components/home/ServiceShowcase';
+import { Card, SmallTag } from '../components/ui';
 
 const HeroPlanetCanvas = lazy(() => import('../components/3d/HeroPlanetCanvas'));
 const MARKET_MARQUEE_DURATION_MS = 42_000;
@@ -106,20 +107,7 @@ export default function HomePage({ lang, onNavigate, online, onToast }: { lang: 
       <p className="mt-3 text-[11px] leading-5 text-slate-400">{lang === 'bn' ? 'দামগুলো ডেমো উদাহরণ; বাজারে বিক্রির আগে ক্রেতা ও হাবের দর নিশ্চিত করুন।' : 'Illustrative demo prices, not a live feed. Confirm the buyer and hub price before accepting an order.'}</p>
     </section>
 
-    <section>
-      <SectionTitle eyebrow="THREE SERVICES · ONE ACCOUNT" title={t(lang, 'quickActions')} />
-      <div className="grid gap-4 md:grid-cols-3">
-        <button onClick={() => onNavigate('doctor')} className="group rounded-3xl border border-emerald-100 bg-white p-5 text-left shadow-soft transition hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lift">
-          <div className="flex items-start justify-between"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-800"><Leaf size={24} /></span><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700">{lang === 'bn' ? 'স্থানীয় ডেমো' : 'LOCAL DEMO'}</span></div><h3 className="mt-4 text-base font-extrabold text-slate-900">{t(lang, 'doctorAction')}</h3><p className="mt-1 text-sm leading-5 text-slate-500">{t(lang, 'doctorDesc')}</p><div className="mt-4 flex items-center justify-between text-sm font-bold text-emerald-800"><span>{lang === 'bn' ? 'ছবি দিয়ে শুরু করুন' : 'Start with a photo'}</span><ArrowUpRight size={17} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></div>
-        </button>
-        <button onClick={() => onNavigate('credit')} className="group rounded-3xl border border-slate-100 bg-white p-5 text-left shadow-soft transition hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lift">
-          <div className="flex items-start justify-between"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-lime-50 text-lime-800"><WalletCards size={24} /></span><SmallTag tone="green">৳5,000</SmallTag></div><h3 className="mt-4 text-base font-extrabold text-slate-900">{t(lang, 'creditAction')}</h3><p className="mt-1 text-sm leading-5 text-slate-500">{t(lang, 'creditDesc')}</p><div className="mt-4 flex items-center justify-between text-sm font-bold text-emerald-800"><span>{lang === 'bn' ? 'যোগ্যতা দেখুন' : 'View your eligibility'}</span><ArrowUpRight size={17} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></div>
-        </button>
-        <button onClick={() => onNavigate('market')} className="group rounded-3xl border border-slate-100 bg-white p-5 text-left shadow-soft transition hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lift">
-          <div className="flex items-start justify-between"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-sky-50 text-sky-800"><Sprout size={24} /></span><SmallTag tone="blue">B2B</SmallTag></div><h3 className="mt-4 text-base font-extrabold text-slate-900">{t(lang, 'marketAction')}</h3><p className="mt-1 text-sm leading-5 text-slate-500">{t(lang, 'marketDesc')}</p><div className="mt-4 flex items-center justify-between text-sm font-bold text-emerald-800"><span>{lang === 'bn' ? 'বাজার খুলুন' : 'Open marketplace'}</span><ArrowUpRight size={17} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></div>
-        </button>
-      </div>
-    </section>
+    <ServiceShowcase lang={lang} onNavigate={onNavigate} />
 
     <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
       <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-800"><ShieldCheck size={22} /></div><div><p className="font-extrabold text-slate-900">{lang === 'bn' ? 'আপনার কৃষি পরিচিতি যাচাইকৃত' : 'Your farmer profile is verified'}</p><p className="mt-1 text-xs text-slate-500">{lang === 'bn' ? 'বগুড়া সদর · ১.৮ বিঘা আলু · মৌসুম ২০২৬' : 'Bogura Sadar · 1.8 bigha potato · 2026 season'}</p></div></div>

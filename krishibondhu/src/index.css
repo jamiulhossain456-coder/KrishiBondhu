@@ -40,6 +40,9 @@ button { -webkit-tap-highlight-color: transparent; }
 .market-price-carousel:hover .market-price-track,
 .market-price-carousel:focus-within .market-price-track,
 .market-price-carousel:active .market-price-track { animation-play-state: paused; }
+.service-carousel-stage { perspective: 1100px; }
+.service-carousel-card { backface-visibility: hidden; transform-style: preserve-3d; will-change: transform, opacity; transition-property: transform, opacity; transition-duration: 600ms; transition-timing-function: cubic-bezier(.22,1,.36,1); }
+.service-carousel-image-wash { background: linear-gradient(90deg, rgba(248,250,252,.74) 0%, rgba(248,250,252,.7) 30%, rgba(248,250,252,.42) 48%, rgba(248,250,252,.12) 72%, transparent 100%); }
 .weather-sun-rays { transform-origin: 50px 50px; animation: weather-ray-rotate 32s linear infinite; }
 .weather-sun-core { transform-origin: 50px 50px; animation: weather-sun-pulse 4s ease-in-out infinite; }
 .weather-cloud { animation: weather-cloud-drift 5s ease-in-out infinite; }
@@ -113,6 +116,7 @@ input[type='range'] { accent-color: #15803d; }
   .weather-scene-sunbeams, .weather-scene-sun-glow, .weather-scene-particles i, .weather-scene-stars circle,
   .cloud-layer, .mist-band, .weather-scene-rain i, .weather-scene-lightning { animation: none !important; }
   .earnings-bar-stack, .earnings-trend-line { animation: none !important; }
+  .service-carousel-card { transition: none !important; }
   .market-price-viewport { overflow-x: auto; }
   .market-price-track { animation: none !important; transform: none; }
   .market-price-duplicate { display: none; }

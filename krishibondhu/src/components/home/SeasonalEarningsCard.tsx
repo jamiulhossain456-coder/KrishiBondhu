@@ -14,12 +14,14 @@ interface CropEarning {
   image: string;
 }
 
+const IMAGE_BASE_URL = `${import.meta.env.BASE_URL}images/`;
+
 const CROPS: CropEarning[] = [
-  { id: 'boro', nameBn: 'বোরো ধান', nameEn: 'Boro rice', axisLines: ['বোরো ধান'], profit: 5500, growth: 26, traditional: 23500, color: '#059669', image: '/images/crop-card-boro.jpg' },
-  { id: 'potato', nameBn: 'আলু', nameEn: 'Potato', axisLines: ['আলু'], profit: 4650, growth: 31, traditional: 17000, color: '#0f766e', image: '/images/crop-card-potato.jpg' },
-  { id: 'vegetables', nameBn: 'টমেটো ও সবজি', nameEn: 'Tomato & vegetables', axisLines: ['টমেটো ও', 'সবজি'], profit: 3900, growth: 29, traditional: 13000, color: '#65a30d', image: '/images/crop-card-vegetables.jpg' },
-  { id: 'maize', nameBn: 'ভুট্টা', nameEn: 'Maize', axisLines: ['ভুট্টা'], profit: 2700, growth: 20, traditional: 15000, color: '#10b981', image: '/images/crop-card-maize.jpg' },
-  { id: 'mustard', nameBn: 'সরিষা', nameEn: 'Mustard', axisLines: ['সরিষা'], profit: 1700, growth: 14, traditional: 9500, color: '#047857', image: '/images/crop-card-mustard.jpg' },
+  { id: 'boro', nameBn: 'বোরো ধান', nameEn: 'Boro rice', axisLines: ['বোরো ধান'], profit: 5500, growth: 26, traditional: 23500, color: '#059669', image: `${IMAGE_BASE_URL}crop-card-boro.jpg` },
+  { id: 'potato', nameBn: 'আলু', nameEn: 'Potato', axisLines: ['আলু'], profit: 4650, growth: 31, traditional: 17000, color: '#0f766e', image: `${IMAGE_BASE_URL}crop-card-potato.jpg` },
+  { id: 'vegetables', nameBn: 'টমেটো ও সবজি', nameEn: 'Tomato & vegetables', axisLines: ['টমেটো ও', 'সবজি'], profit: 3900, growth: 29, traditional: 13000, color: '#65a30d', image: `${IMAGE_BASE_URL}crop-card-vegetables.jpg` },
+  { id: 'maize', nameBn: 'ভুট্টা', nameEn: 'Maize', axisLines: ['ভুট্টা'], profit: 2700, growth: 20, traditional: 15000, color: '#10b981', image: `${IMAGE_BASE_URL}crop-card-maize.jpg` },
+  { id: 'mustard', nameBn: 'সরিষা', nameEn: 'Mustard', axisLines: ['সরিষা'], profit: 1700, growth: 14, traditional: 9500, color: '#047857', image: `${IMAGE_BASE_URL}crop-card-mustard.jpg` },
 ];
 
 const CHART = { bottom: 238, top: 42, maxValue: 32000, maxProfit: 6000 };
@@ -96,7 +98,7 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
   return (
     <article className="relative isolate min-w-0 overflow-hidden rounded-3xl border border-emerald-100 bg-white shadow-soft">
       <img
-        src="/images/seasonal-earnings-crops.svg"
+        src={`${IMAGE_BASE_URL}seasonal-earnings-crops.svg`}
         alt=""
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 h-full w-full object-contain object-bottom opacity-[.2]"
