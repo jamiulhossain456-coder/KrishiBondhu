@@ -27,38 +27,10 @@ export interface WeatherReport {
   location: WeatherLocation;
   current: CurrentWeather;
   forecast: DailyWeather[];
-  fetchedAt: string;
-  source: 'live' | 'cached' | 'seasonal';
-  stale: boolean;
-  warning?: string;
+  generatedAt: string;
+  source: 'local';
 }
 
-interface OpenMeteoResponse {
-  current?: {
-    temperature_2m?: number;
-    relative_humidity_2m?: number;
-    apparent_temperature?: number;
-    is_day?: number;
-    precipitation?: number;
-    weather_code?: number;
-    wind_speed_10m?: number;
-  };
-  daily?: {
-    time?: string[];
-    weather_code?: number[];
-    temperature_2m_max?: number[];
-    temperature_2m_min?: number[];
-    precipitation_probability_max?: number[];
-  };
-}
-
-interface CachedWeather {
-  cachedAt: number;
-  report: WeatherReport;
-}
-
-const CACHE_TTL_MS = 20 * 60 * 1000;
-const CACHE_PREFIX = 'krishibondhu.weather.v1.';
 const HUBS: WeatherLocation[] = [
   { id: 'dhaka', label: 'Dhaka', latitude: 23.8103, longitude: 90.4125 },
   { id: 'rajshahi', label: 'Rajshahi', latitude: 24.3745, longitude: 88.6042 },
@@ -73,167 +45,77 @@ const HUBS: WeatherLocation[] = [
 export const DEFAULT_WEATHER_LOCATION = HUBS[0];
 export const BANGLADESH_WEATHER_HUBS = HUBS;
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
+const WEATHER_CODES = {
+  monsoon: [2, 3, 51, 61, 80],
+  hot: [0, 1, 2, 3, 61],
+  cool: [0, 1, 2, 3, 45],
+} as const;
+
+function locationSeed(location: WeatherLocation): number {
+  return Array.from(location.id).reduce((total, character) => total + character.charCodeAt(0), 0);
 }
 
-function isValidReport(value: unknown): value is WeatherReport {
-  if (!value || typeof value !== 'object') return false;
-  const report = value as Partial<WeatherReport>;
-  return Boolean(
-    report.location &&
-    isFiniteNumber(report.current?.temperature) &&
-    isFiniteNumber(report.current?.apparentTemperature) &&
-    isFiniteNumber(report.current?.humidity) &&
-    isFiniteNumber(report.current?.weatherCode) &&
-    Array.isArray(report.forecast) &&
-    report.forecast.length > 0
-  );
+function dayOfYear(date: Date): number {
+  const start = new Date(date.getFullYear(), 0, 0);
+  return Math.floor((date.getTime() - start.getTime()) / 86_400_000);
 }
 
-function readCache(location: WeatherLocation): CachedWeather | null {
-  try {
-    const raw = window.localStorage.getItem(`${CACHE_PREFIX}${location.id}`);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    const cached = parsed as Partial<CachedWeather>;
-    if (!isFiniteNumber(cached.cachedAt) || !isValidReport(cached.report)) return null;
-    return cached as CachedWeather;
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(location: WeatherLocation, report: WeatherReport): void {
-  try {
-    const value: CachedWeather = { cachedAt: Date.now(), report };
-    window.localStorage.setItem(`${CACHE_PREFIX}${location.id}`, JSON.stringify(value));
-  } catch {
-    // Weather remains usable for this visit when browser storage is unavailable.
-  }
-}
-
-function parseResponse(location: WeatherLocation, data: OpenMeteoResponse): WeatherReport {
-  const current = data.current;
-  const daily = data.daily;
-  if (
-    !current ||
-    !daily?.time?.length ||
-    !daily.weather_code ||
-    !daily.temperature_2m_max ||
-    !daily.temperature_2m_min ||
-    !daily.precipitation_probability_max ||
-    !isFiniteNumber(current.temperature_2m) ||
-    !isFiniteNumber(current.relative_humidity_2m) ||
-    !isFiniteNumber(current.apparent_temperature) ||
-    !isFiniteNumber(current.is_day) ||
-    !isFiniteNumber(current.precipitation) ||
-    !isFiniteNumber(current.weather_code) ||
-    !isFiniteNumber(current.wind_speed_10m)
-  ) {
-    throw new Error('The weather service returned incomplete forecast data.');
-  }
-
-  const forecast = daily.time.slice(0, 5).map((date, index) => {
-    const weatherCode = daily.weather_code?.[index];
-    const maxTemperature = daily.temperature_2m_max?.[index];
-    const minTemperature = daily.temperature_2m_min?.[index];
-    const precipitationProbability = daily.precipitation_probability_max?.[index];
-    if (
-      !isFiniteNumber(weatherCode) ||
-      !isFiniteNumber(maxTemperature) ||
-      !isFiniteNumber(minTemperature) ||
-      !isFiniteNumber(precipitationProbability)
-    ) {
-      throw new Error('The weather service returned incomplete daily forecast data.');
-    }
-    return { date, weatherCode, maxTemperature, minTemperature, precipitationProbability };
-  });
-
-  return {
-    location,
-    current: {
-      temperature: current.temperature_2m,
-      apparentTemperature: current.apparent_temperature,
-      humidity: current.relative_humidity_2m,
-      isDay: current.is_day === 1,
-      precipitation: current.precipitation,
-      weatherCode: current.weather_code,
-      windSpeed: current.wind_speed_10m,
-    },
-    forecast,
-    fetchedAt: new Date().toISOString(),
-    source: 'live',
-    stale: false,
-  };
-}
-
-function seasonalFallback(location: WeatherLocation, warning?: string): WeatherReport {
-  const month = new Date().getMonth();
+function makeLocalWeatherReport(location: WeatherLocation): WeatherReport {
+  const now = new Date();
+  const month = now.getMonth();
   const rainySeason = month >= 5 && month <= 9;
   const hotSeason = month >= 2 && month <= 5;
-  const temperature = hotSeason ? 31 : rainySeason ? 29 : 25;
-  const weatherCode = rainySeason ? 61 : hotSeason ? 2 : 1;
-  const today = new Date();
+  const baseTemperature = hotSeason ? 31 : rainySeason ? 29 : 25;
+  const codes = rainySeason ? WEATHER_CODES.monsoon : hotSeason ? WEATHER_CODES.hot : WEATHER_CODES.cool;
+  const seed = locationSeed(location);
+  const locationAdjustment = Math.round((23.8 - location.latitude) * 0.5) + (seed % 3) - 1;
+  const hourBucket = Math.floor(now.getHours() / 3);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
   const forecast = Array.from({ length: 5 }, (_, index) => {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + index, 12);
+    const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const codeIndex = (seed + dayOfYear(date) + index * 3) % codes.length;
+    const weatherCode = codes[codeIndex];
+    const hasRain = weatherCode >= 51 && weatherCode <= 82;
+    const temperatureVariation = (seed + index * 2) % 3;
     return {
-      date: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+      date: dateKey,
       weatherCode,
-      maxTemperature: temperature + 3,
-      minTemperature: temperature - 5,
-      precipitationProbability: rainySeason ? 55 : hotSeason ? 20 : 10,
+      maxTemperature: baseTemperature + locationAdjustment + (hasRain ? 1 : 3) + temperatureVariation,
+      minTemperature: baseTemperature + locationAdjustment - 5 + temperatureVariation,
+      precipitationProbability: hasRain ? 45 + ((seed + index * 13) % 45) : 5 + ((seed + index * 7) % 25),
     };
   });
+  const weatherCode = codes[(seed + dayOfYear(now) + hourBucket) % codes.length];
+  const hasRain = weatherCode >= 51 && weatherCode <= 82;
+  const humidity = hasRain ? 76 + (seed % 15) : 48 + (seed % 24);
+  const isDay = now.getHours() >= 6 && now.getHours() < 18;
+  const temperature = baseTemperature + locationAdjustment + (isDay ? 1 : -2);
+  const windSpeed = 5 + ((seed + hourBucket * 2) % 16);
+
   return {
     location,
     current: {
       temperature,
-      apparentTemperature: temperature + 1,
-      humidity: rainySeason ? 78 : 62,
-      isDay: true,
-      precipitation: 0,
+      apparentTemperature: temperature + (humidity >= 75 ? 2 : 1),
+      humidity,
+      isDay,
+      precipitation: hasRain ? 0.2 + (seed % 4) / 10 : 0,
       weatherCode,
-      windSpeed: 8,
+      windSpeed,
     },
     forecast,
-    fetchedAt: new Date().toISOString(),
-    source: 'seasonal',
-    stale: true,
-    warning,
+    generatedAt: now.toISOString(),
+    source: 'local',
   };
 }
 
 export async function getWeatherReport(
   location: WeatherLocation,
-  options: { forceRefresh?: boolean; signal?: AbortSignal } = {}
+  options: { signal?: AbortSignal } = {}
 ): Promise<WeatherReport> {
-  const cached = readCache(location);
-  if (!options.forceRefresh && cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
-    return { ...cached.report, source: 'cached', stale: false };
+  if (options.signal?.aborted) {
+    throw new DOMException('The operation was aborted.', 'AbortError');
   }
-
-  try {
-    const query = new URLSearchParams({
-      latitude: String(location.latitude),
-      longitude: String(location.longitude),
-      current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
-      timezone: 'Asia/Dhaka',
-      forecast_days: '5',
-    });
-    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query.toString()}`, { signal: options.signal });
-    if (!response.ok) throw new Error(`Weather service request failed (${response.status}).`);
-    const report = parseResponse(location, await response.json() as OpenMeteoResponse);
-    writeCache(location, report);
-    return report;
-  } catch (error) {
-    if (options.signal?.aborted) throw error;
-    const warning = error instanceof Error ? error.message : 'Weather data could not be refreshed.';
-    if (cached) {
-      return { ...cached.report, source: 'cached', stale: true, warning };
-    }
-    return seasonalFallback(location, warning);
-  }
+  return makeLocalWeatherReport(location);
 }

@@ -5,7 +5,7 @@
  * plaintext: the browser derives a salted PBKDF2 hash through Web Crypto.
  * Real deployments must authenticate on a server and use a real OTP provider.
  */
-export type UserRole = 'farmer' | 'visitor';
+export type UserRole = 'farmer' | 'buyer' | 'visitor';
 
 export interface FarmLocation {
   address: string;
@@ -19,6 +19,7 @@ interface StoredUser {
   contact: string;
   normalizedContact: string;
   role: UserRole;
+  roles?: UserRole[];
   location?: FarmLocation;
   profileImage?: string;
   passwordSalt: string;
@@ -27,6 +28,10 @@ interface StoredUser {
 }
 
 export type SessionUser = Omit<StoredUser, 'normalizedContact' | 'passwordSalt' | 'passwordHash'>;
+
+export function hasUserRole(user: Pick<SessionUser, 'role' | 'roles'> | null | undefined, role: UserRole): boolean {
+  return Boolean(user && (user.role === role || (Array.isArray(user.roles) && user.roles.includes(role))));
+}
 
 const USERS_KEY = 'krishibondhu.auth.users.v1';
 const SESSION_KEY = 'krishibondhu.auth.session.v1';
@@ -62,7 +67,9 @@ function readUsers(): StoredUser[] {
       typeof item.normalizedContact === 'string' &&
       typeof item.passwordSalt === 'string' &&
       typeof item.passwordHash === 'string' &&
-      (item.role === 'farmer' || item.role === 'visitor')
+      (item.role === 'farmer' || item.role === 'buyer' || item.role === 'visitor') &&
+      (item.roles === undefined || (Array.isArray(item.roles) && item.roles.every((role: unknown) =>
+        role === 'farmer' || role === 'buyer' || role === 'visitor')))
     ));
   } catch {
     return [];
@@ -138,6 +145,11 @@ export function getCurrentSessionUser(): SessionUser | null {
   } catch {
     return null;
   }
+}
+
+export function getUserContactById(userId: string): string | undefined {
+  const user = readUsers().find((candidate) => candidate.id === userId);
+  return typeof user?.contact === 'string' && user.contact.trim() ? user.contact : undefined;
 }
 
 export async function registerUser(input: {

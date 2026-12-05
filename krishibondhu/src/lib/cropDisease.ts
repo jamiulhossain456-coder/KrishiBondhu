@@ -4,6 +4,8 @@ export type CropType = 'rice' | 'potato' | 'tomato' | 'chili' | 'wheat' | 'mango
 export type AreaUnit = 'decimal' | 'katha' | 'bigha' | 'acre' | 'hectare';
 export type LocalText = { en: string; bn: string };
 export type DoseUnit = 'g' | 'ml' | 'none';
+export type PesticideAmountUnit = 'ml' | 'l' | 'g' | 'kg';
+export type VerifiedDosePerArea = { value: number; unit: PesticideAmountUnit; basis: AreaUnit };
 
 export interface Treatment {
   id: string;
@@ -14,6 +16,7 @@ export interface Treatment {
   doseRecommended: number;
   doseMax: number;
   unit: DoseUnit;
+  verifiedDosePerArea?: VerifiedDosePerArea;
   phiDays: number | null;
   repeat: LocalText;
   notes: LocalText;

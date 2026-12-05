@@ -5,14 +5,14 @@ KrishiBondhu is a responsive, bilingual agritech frontend for farmers in Banglad
 ## Project Overview
 
 - **Interactive 3D hero globe** rendered with Three.js.
-- **Agri-weather widget** that reacts to current and forecast weather conditions, using live forecasts from the public Open-Meteo API.
+- **Agri-weather widget** with locally generated, location-aware current conditions and five-day estimates.
 - **Interactive seasonal earnings and crop comparison graphs** for exploring sample crop data.
 - **Auto-sliding market hub rate marquee** with sample regional market prices.
 - **Crop Doctor** with local sample diagnoses and treatment guidance.
 - **Input credit, agricultural loans, quality grading, and crop marketplaces** presented as local demo flows.
 - **Bilingual interface** in English and Bangla.
 
-Weather forecasts are fetched directly from `api.open-meteo.com`; no API key is needed. User profiles and demo state—such as preferences, applications, listings, and orders—are stored in the browser's `localStorage`. Market prices and transactions are illustrative demo data.
+Weather estimates are generated in the browser; the weather widget does not make network requests. User profiles and demo state—such as preferences, applications, listings, and orders—are stored in the browser's `localStorage`. Market prices and transactions are illustrative demo data.
 
 ## Quick Start
 
@@ -43,7 +43,7 @@ src/
   data/         Sample market data
   lib/          Browser-side authentication and demo data utilities
   pages/        Application views
-  services/     Open-Meteo weather client
+  services/     Browser-side weather client
 public/         Static images and 3D assets
 ```
 

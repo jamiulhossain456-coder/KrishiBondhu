@@ -2,8 +2,9 @@ import { Component, Suspense, useEffect, useRef, useState, type ErrorInfo, type 
 import { AmbientLight, Box3, DirectionalLight, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import PlanetArtwork from './PlanetArtwork';
 
-const MODEL_PATH = '/models/planet.glb';
+const MODEL_PATH = `${import.meta.env.BASE_URL}models/planet.glb`;
 
 class SceneErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -43,7 +44,7 @@ function createProceduralPlanet() {
   return planet;
 }
 
-function PlanetCanvas() {
+function PlanetCanvas({ interactive, respectReducedMotion, zoom, pixelRatio }: { interactive: boolean; respectReducedMotion: boolean; zoom: number; pixelRatio?: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
@@ -64,7 +65,9 @@ function PlanetCanvas() {
     const scene = new Scene();
     const camera = new PerspectiveCamera(42, 1, 0.1, 100);
     camera.position.set(0, 0, 4);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);
 
     scene.add(new AmbientLight(0xffffff, 1.35));
@@ -80,12 +83,19 @@ function PlanetCanvas() {
     earth.add(proceduralPlanet);
     scene.add(earth);
 
-    const controls = new OrbitControls(camera, canvas);
-    controls.enableZoom = false;
-    controls.enablePan = false;
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.rotateSpeed = 0.65;
+    const controls = interactive ? new OrbitControls(camera, canvas) : null;
+    if (controls) {
+      controls.enableZoom = false;
+      controls.enablePan = false;
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.rotateSpeed = 0.65;
+    }
+
+    const motionPreference = respectReducedMotion ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let reduceMotion = motionPreference?.matches ?? false;
+    const updateMotionPreference = () => { reduceMotion = motionPreference?.matches ?? false; };
+    motionPreference?.addEventListener('change', updateMotionPreference);
 
     let disposed = false;
     let previousTime = performance.now();
@@ -105,8 +115,8 @@ function PlanetCanvas() {
       if (disposed) return;
       const delta = Math.min((time - previousTime) / 1000, 0.05);
       previousTime = time;
-      earth.rotation.y += delta * 0.18;
-      controls.update();
+      if (!reduceMotion) earth.rotation.y += delta * 0.18;
+      controls?.update();
       renderer.render(scene, camera);
       animationFrame = requestAnimationFrame(renderFrame);
     };
@@ -143,7 +153,8 @@ function PlanetCanvas() {
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
       canvas.removeEventListener('webglcontextlost', handleContextLost);
-      controls.dispose();
+      motionPreference?.removeEventListener('change', updateMotionPreference);
+      controls?.dispose();
       renderer.dispose();
       scene.traverse((object) => {
         if (object instanceof Mesh) {
@@ -153,28 +164,16 @@ function PlanetCanvas() {
         }
       });
     };
-  }, []);
+  }, [interactive, pixelRatio, respectReducedMotion, zoom]);
 
-  if (webglUnavailable) return <StaticPlanetFallback />;
-  return <canvas ref={canvasRef} aria-label="Interactive rotating planet" className="block h-full w-full" style={{ background: 'transparent', touchAction: 'pan-y' }} />;
+  if (webglUnavailable) return <PlanetArtwork />;
+  return <canvas ref={canvasRef} aria-hidden={!interactive} aria-label={interactive ? 'Interactive rotating planet' : undefined} className="block h-full w-full" style={{ background: 'transparent', touchAction: 'pan-y' }} />;
 }
 
-function StaticPlanetFallback() {
-  return <div className="relative mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-full bg-[radial-gradient(circle_at_34%_28%,#38bdf8_0%,#087e9d_46%,#064e70_78%,#052f46_100%)] shadow-[inset_-18px_-12px_30px_rgba(2,20,36,.48),0_0_50px_rgba(52,211,153,.22)]">
-    <svg viewBox="0 0 240 240" className="absolute inset-0 h-full w-full opacity-90" aria-hidden="true">
-      <path d="M37 69 51 51 77 44 91 53 89 68 101 76 94 87 81 89 73 105 60 100 53 87 42 84Zm49 43 14 2 9 10-2 17-8 12-4 23-10 12-8-19 4-18-8-17 4-14Zm37-68 16-9 24 2 14 10 23 3 8 12-12 8-17-4-10 11-15-3-7 12-13-8-13 1-7-13 10-9Zm17 55 15-6 14 4 4 14-9 12-3 21-10 18-13-4-5-15-10-12 2-17Zm40 70 17-6 16 7-4 15-18 7-13-8Z" fill="#75c957" />
-      <circle cx="120" cy="120" r="118" fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="2" />
-      <ellipse cx="120" cy="120" rx="50" ry="118" fill="none" stroke="rgba(255,255,255,.13)" strokeWidth="1.5" />
-      <path d="M13 120h214M26 76h188M26 164h188" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="1.5" />
-    </svg>
-    <span className="absolute inset-y-0 right-0 w-1/3 bg-gradient-to-l from-slate-950/35 to-transparent" />
-  </div>;
-}
-
-export default function HeroPlanetCanvas() {
-  return <SceneErrorBoundary fallback={<StaticPlanetFallback />}>
-    <Suspense fallback={<StaticPlanetFallback />}>
-      <PlanetCanvas />
+export default function HeroPlanetCanvas({ interactive = true, respectReducedMotion = false, zoom = 1, pixelRatio }: { interactive?: boolean; respectReducedMotion?: boolean; zoom?: number; pixelRatio?: number }) {
+  return <SceneErrorBoundary fallback={<PlanetArtwork />}>
+    <Suspense fallback={<PlanetArtwork />}>
+      <PlanetCanvas interactive={interactive} respectReducedMotion={respectReducedMotion} zoom={zoom} pixelRatio={pixelRatio} />
     </Suspense>
   </SceneErrorBoundary>;
 }

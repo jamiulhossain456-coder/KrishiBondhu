@@ -26,11 +26,11 @@ const copy = {
     fromProfile: 'Farm profile location', fromManual: 'Manual area selection', fromGps: 'Browser GPS location',
     source: 'Source', inStock: 'In Stock · demo', address: 'Address', distance: 'Distance', estimate: 'Estimated price for required amount',
     pickup: 'Store Pickup', delivery: 'Local Home Delivery', fulfillment: 'Fulfillment option',
-    maps: 'View on Google Maps', orderAmount: 'Order Required Amount', quantity: 'Required quantity',
+    maps: 'View location map', orderAmount: 'Order Required Amount', quantity: 'Required quantity',
     selectedCrop: 'Crop / disease', requiredWater: 'Estimated spray water', selectedProduct: 'Selected product',
     confirmTitle: 'Confirm demo pesticide order', confirm: 'Confirm & Save Order', cancel: 'Cancel',
-    notice: 'Demo directory only: store names, stock and prices are sample data, not live Google Maps or verified inventory. Call the store and confirm product registration, label dose, stock, price and delivery before travelling or paying.',
-    googleNote: 'Google Maps opens a search for this store; it does not confirm the listing or stock.',
+    notice: 'Demo directory only: store names, stock and prices are sample data, not a live map or verified inventory. Call the store and confirm product registration, label dose, stock, price and delivery before travelling or paying.',
+    mapNote: 'A location search opens separately; it does not confirm the listing or stock.',
     orderSaved: 'Order saved locally', orders: 'Recent pesticide orders', noOrders: 'No pesticide orders saved for this profile yet.',
     savedReceipt: 'Local demo order', status: 'Order request saved · contact store to confirm',
     geoUnavailable: 'Browser location is unavailable. Choose a district and upazila instead.',
@@ -46,11 +46,11 @@ const copy = {
     fromProfile: 'খামার প্রোফাইলের অবস্থান', fromManual: 'ম্যানুয়াল এলাকা নির্বাচন', fromGps: 'ব্রাউজার GPS অবস্থান',
     source: 'তথ্যসূত্র', inStock: 'মজুত আছে · ডেমো', address: 'ঠিকানা', distance: 'দূরত্ব', estimate: 'প্রয়োজনীয় পরিমাণের আনুমানিক মূল্য',
     pickup: 'দোকান থেকে সংগ্রহ', delivery: 'স্থানীয় হোম ডেলিভারি', fulfillment: 'পণ্য নেওয়ার পদ্ধতি',
-    maps: 'Google Maps-এ দেখুন', orderAmount: 'প্রয়োজনীয় পরিমাণ অর্ডার করুন', quantity: 'প্রয়োজনীয় পরিমাণ',
+    maps: 'অবস্থান মানচিত্রে দেখুন', orderAmount: 'প্রয়োজনীয় পরিমাণ অর্ডার করুন', quantity: 'প্রয়োজনীয় পরিমাণ',
     selectedCrop: 'ফসল / রোগ', requiredWater: 'আনুমানিক স্প্রের পানি', selectedProduct: 'নির্বাচিত পণ্য',
     confirmTitle: 'ডেমো কীটনাশক অর্ডার নিশ্চিত করুন', confirm: 'নিশ্চিত করে অর্ডার সংরক্ষণ', cancel: 'বাতিল',
-    notice: 'শুধু ডেমো ডিরেক্টরি: দোকানের নাম, মজুত ও মূল্য নমুনা তথ্য; লাইভ Google Maps বা যাচাইকৃত মজুত নয়। যাত্রা বা অর্থ প্রদানের আগে দোকানে ফোন করে পণ্যের নিবন্ধন, লেবেল মাত্রা, মজুত, মূল্য ও ডেলিভারি নিশ্চিত করুন।',
-    googleNote: 'Google Maps-এ দোকানটি খোঁজা হবে; এতে তালিকা বা মজুত নিশ্চিত হয় না।',
+    notice: 'শুধু ডেমো ডিরেক্টরি: দোকানের নাম, মজুত ও মূল্য নমুনা তথ্য; লাইভ মানচিত্র বা যাচাইকৃত মজুত নয়। যাত্রা বা অর্থ প্রদানের আগে দোকানে ফোন করে পণ্যের নিবন্ধন, লেবেল মাত্রা, মজুত, মূল্য ও ডেলিভারি নিশ্চিত করুন।',
+    mapNote: 'অবস্থান খোঁজার জন্য মানচিত্র আলাদা ট্যাবে খুলবে; এতে দোকানের তালিকা বা মজুত নিশ্চিত হয় না।',
     orderSaved: 'অর্ডার ডিভাইসে সংরক্ষিত হয়েছে', orders: 'সাম্প্রতিক কীটনাশক অর্ডার', noOrders: 'এই প্রোফাইলে এখনো কোনো কীটনাশক অর্ডার সংরক্ষিত নেই।',
     savedReceipt: 'স্থানীয় ডেমো অর্ডার', status: 'অর্ডার অনুরোধ সংরক্ষিত · নিশ্চিত করতে দোকানে যোগাযোগ করুন',
     geoUnavailable: 'ব্রাউজারের অবস্থান পাওয়া যাচ্ছে না। জেলা ও উপজেলা বাছুন।',
@@ -315,7 +315,7 @@ export default function AgroStoreOrderPanel({
             <a href={mapsHref(store)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:text-emerald-950"><ExternalLink size={13} />{text.maps}</a>
             <button type="button" onClick={() => openOrderDialog(store)} className="rounded-xl bg-emerald-800 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-900">{text.orderAmount}</button>
           </div>
-          <p className="mt-2 text-[10px] leading-4 text-slate-400">{text.googleNote}</p>
+          <p className="mt-2 text-[10px] leading-4 text-slate-400">{text.mapNote}</p>
         </Card>;
       })}
     </div>
