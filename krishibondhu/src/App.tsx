@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { ClipboardCheck, Home, Leaf, MoreHorizontal, ShoppingBasket, Sprout, UserRound, WalletCards, X } from 'lucide-react';
 import type { Language, TabKey, DiagnosisKey, MarketSubTab } from './types';
 import { t } from './lib/i18n';
@@ -430,9 +431,15 @@ function ExistingApp() {
 export default function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   if (path === '/app') {
-    return <Suspense fallback={<div style={{ minHeight: '100vh', background: '#f3f5ef' }} />}>
-      <AppDashboardPage />
-    </Suspense>;
+    return <>
+      <Suspense fallback={<div style={{ minHeight: '100vh', background: '#f3f5ef' }} />}>
+        <AppDashboardPage />
+      </Suspense>
+      <SpeedInsights />
+    </>;
   }
-  return <ExistingApp />;
+  return <>
+    <ExistingApp />
+    <SpeedInsights />
+  </>;
 }
