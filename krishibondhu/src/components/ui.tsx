@@ -1,8 +1,17 @@
 import type { ReactNode } from 'react';
-import { ArrowUpRight, Check, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronRight, type LucideIcon } from 'lucide-react';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-3xl border border-slate-100 bg-white shadow-soft ${className}`}>{children}</section>;
+  return <section className={`earthy-surface rounded-2xl border shadow-soft ${className}`}>{children}</section>;
+}
+
+export function BottomNavigation({ items, ariaLabel = 'Primary mobile navigation' }: { items: { id: string; label: string; icon: LucideIcon; active: boolean; onClick: () => void }[]; ariaLabel?: string }) {
+  return <nav aria-label={ariaLabel} className="mobile-dock">
+    {items.map(({ id, label, icon: Icon, active, onClick }) => <button key={id} type="button" onClick={onClick} aria-label={label} aria-current={active ? 'page' : undefined} className={`mobile-dock-item${active ? ' is-active' : ''}`}>
+      <span className="mobile-dock-icon"><Icon size={active ? 19 : 17} strokeWidth={active ? 2.5 : 2} /></span>
+      <span className="mobile-dock-label">{label}</span>
+    </button>)}
+  </nav>;
 }
 
 export function SectionTitle({ eyebrow, title, subtitle, action }: { eyebrow?: string; title: string; subtitle?: string; action?: ReactNode }) {

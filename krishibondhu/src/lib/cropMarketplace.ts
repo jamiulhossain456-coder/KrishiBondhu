@@ -80,9 +80,30 @@ export type MarketOrder = {
   serviceChargePercent?: 0 | 5;
   serviceChargeDeducted?: number;
   netFarmerPayout?: number;
+  shippingFee?: number;
+  buyerPayableTotal?: number;
   buyerLocation?: string;
   tracker?: FulfillmentTracker;
   createdAt: string;
+};
+
+export type MarketplaceTransaction = {
+  id: string;
+  orderId: string;
+  lotId: string;
+  channel: SaleChannel;
+  crop: string;
+  sellerId: string;
+  sellerName: string;
+  buyerId: string;
+  buyerName: string;
+  productAmount: number;
+  platformServiceCharge: number;
+  shippingFee: number;
+  totalPayable: number;
+  paymentMethod: 'not-recorded';
+  paymentStatus: 'not-integrated';
+  completedAt: string;
 };
 
 export type TrackerActivityType = 'confirmed' | 'stage-advanced' | 'simulation-started' | 'simulation-stopped' | 'delivered' | 'fulfillment-changed';
@@ -108,7 +129,12 @@ export type FulfillmentTracker = {
   updatedAt: string;
 };
 
-export type CropMarketplaceData = { lots: CropSaleLot[]; orders: MarketOrder[] };
+export type CropMarketplaceData = {
+  lots: CropSaleLot[];
+  orders: MarketOrder[];
+  transactions: MarketplaceTransaction[];
+  standardShippingFee: number;
+};
 
 export const marketReferences: { crop: string; category: CropCategory; local: number; average: number }[] = [
   { crop: 'Potato', category: 'Root Vegetables', local: 22, average: 28 },
@@ -121,7 +147,13 @@ export const marketReferences: { crop: string; category: CropCategory; local: nu
 ];
 
 const STORAGE_KEY = 'krishibondhu.crop-marketplace.v1';
-const EMPTY_DATA: CropMarketplaceData = { lots: [], orders: [] };
+export const DEFAULT_STANDARD_SHIPPING_FEE = 150;
+const EMPTY_DATA: CropMarketplaceData = {
+  lots: [],
+  orders: [],
+  transactions: [],
+  standardShippingFee: DEFAULT_STANDARD_SHIPPING_FEE,
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -275,6 +307,8 @@ function isOrder(value: unknown): value is MarketOrder {
     (value.serviceChargePercent === undefined || value.serviceChargePercent === 0 || value.serviceChargePercent === 5) &&
     (value.serviceChargeDeducted === undefined || (typeof value.serviceChargeDeducted === 'number' && Number.isFinite(value.serviceChargeDeducted) && value.serviceChargeDeducted >= 0)) &&
     (value.netFarmerPayout === undefined || (typeof value.netFarmerPayout === 'number' && Number.isFinite(value.netFarmerPayout) && value.netFarmerPayout >= 0)) &&
+    (value.shippingFee === undefined || (typeof value.shippingFee === 'number' && Number.isFinite(value.shippingFee) && value.shippingFee >= 0)) &&
+    (value.buyerPayableTotal === undefined || (typeof value.buyerPayableTotal === 'number' && Number.isFinite(value.buyerPayableTotal) && value.buyerPayableTotal >= 0)) &&
     (value.buyerLocation === undefined || typeof value.buyerLocation === 'string') &&
     (tracker === undefined || (
       isTracker(tracker) &&
@@ -285,6 +319,35 @@ function isOrder(value: unknown): value is MarketOrder {
     typeof value.createdAt === 'string' &&
     Number.isFinite(Date.parse(value.createdAt))
   );
+}
+
+function isMarketplaceTransaction(value: unknown): value is MarketplaceTransaction {
+  return isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.orderId === 'string' &&
+    typeof value.lotId === 'string' &&
+    (value.channel === 'auction' || value.channel === 'direct') &&
+    typeof value.crop === 'string' &&
+    typeof value.sellerId === 'string' &&
+    typeof value.sellerName === 'string' &&
+    typeof value.buyerId === 'string' &&
+    typeof value.buyerName === 'string' &&
+    typeof value.productAmount === 'number' &&
+    Number.isFinite(value.productAmount) &&
+    value.productAmount >= 0 &&
+    typeof value.platformServiceCharge === 'number' &&
+    Number.isFinite(value.platformServiceCharge) &&
+    value.platformServiceCharge >= 0 &&
+    typeof value.shippingFee === 'number' &&
+    Number.isFinite(value.shippingFee) &&
+    value.shippingFee >= 0 &&
+    typeof value.totalPayable === 'number' &&
+    Number.isFinite(value.totalPayable) &&
+    Math.abs(value.totalPayable - value.productAmount - value.platformServiceCharge - value.shippingFee) < 0.01 &&
+    value.paymentMethod === 'not-recorded' &&
+    value.paymentStatus === 'not-integrated' &&
+    typeof value.completedAt === 'string' &&
+    Number.isFinite(Date.parse(value.completedAt));
 }
 
 export function calculatePayout(grossSaleValue: number, fulfillmentMode: FulfillmentMode): PayoutBreakdown {
@@ -337,11 +400,23 @@ export function loadCropMarketplace(): CropMarketplaceData {
   } catch {
     throw new Error('Saved marketplace data could not be read. Clear the corrupted marketplace record and try again.');
   }
+  const transactions = isRecord(value) && value.transactions === undefined ? [] : isRecord(value) ? value.transactions : undefined;
+  const standardShippingFee = isRecord(value) && value.standardShippingFee === undefined
+    ? DEFAULT_STANDARD_SHIPPING_FEE
+    : isRecord(value) ? value.standardShippingFee : undefined;
   if (!isRecord(value) || !Array.isArray(value.lots) || !value.lots.every(isLot) ||
-    !Array.isArray(value.orders) || !value.orders.every(isOrder)) {
+    !Array.isArray(value.orders) || !value.orders.every(isOrder) ||
+    !Array.isArray(transactions) || !transactions.every(isMarketplaceTransaction) ||
+    new Set((transactions as MarketplaceTransaction[]).map((transaction) => transaction.orderId)).size !== transactions.length ||
+    typeof standardShippingFee !== 'number' || !Number.isFinite(standardShippingFee) || standardShippingFee < 0) {
     throw new Error('Saved marketplace data is invalid and cannot be loaded safely.');
   }
-  return { lots: value.lots, orders: value.orders };
+  return {
+    lots: value.lots,
+    orders: value.orders,
+    transactions,
+    standardShippingFee,
+  };
 }
 
 export function saveCropMarketplace(data: CropMarketplaceData): void {

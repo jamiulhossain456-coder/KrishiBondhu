@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   base: './',
   build: {
-    chunkSizeWarningLimit: 700,
+    chunkSizeWarningLimit: 720,
     rollupOptions: {
       output: {
         manualChunks: {

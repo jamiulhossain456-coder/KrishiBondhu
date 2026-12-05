@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { BadgeCheck, Camera, Check, Clock3, MapPin, PackageCheck, ShieldCheck, Sprout, Tag, Timer, Truck } from 'lucide-react';
+import { BadgeCheck, Camera, Check, Clock3, MapPin, PackageCheck, Phone, ShieldCheck, Sprout, Tag, Timer, Truck } from 'lucide-react';
 import type { Language } from '../../types';
-import type { SessionUser } from '../../lib/auth';
+import { getUserContactById, hasUserRole, normalizeContact, type SessionUser } from '../../lib/auth';
 import { cropCategories, loadBatches, type QualityBatch } from '../../lib/quality';
 import {
   bestBidAmount,
@@ -11,6 +11,7 @@ import {
   createMarketplaceId,
   createFulfillmentTracker,
   createTrackerActivity,
+  DEFAULT_STANDARD_SHIPPING_FEE,
   gradePriceMultiplier,
   loadCropMarketplace,
   marketReferences,
@@ -24,6 +25,7 @@ import {
   type FulfillmentMethod,
   type FulfillmentMode,
   type MarketOrder,
+  type MarketplaceTransaction,
   type SaleChannel,
 } from '../../lib/cropMarketplace';
 import { Card, EmptyState, SectionTitle, SmallTag } from '../ui';
@@ -32,8 +34,19 @@ import { Modal } from '../ui/Modal';
 const copy = {
   en: {
     title: 'Dual-Channel Crop Marketplace',
+    buyerTitle: 'Buyer Crop Marketplace',
+    buyerSubtitle: 'Browse existing farmer listings, place auction bids, and continue direct-sale purchases.',
     subtitle: 'Sell through a verified live auction or publish a fixed-price direct listing.',
     demoNote: 'Local demo marketplace: listings, bids, and receipts are saved in this browser.',
+    gradedIntro: 'All Grade A crops from the Crop Grading section, along with other eligible graded batches, are available here. Select one to view its details and listing actions.',
+    gradedCropList: 'Your graded crops',
+    noGradedCrops: 'No eligible graded records yet. Complete crop grading to list a graded crop here.',
+    addGradedCrop: 'Add a New Graded Crop',
+    manualListing: 'Enter listing manually',
+    selectedCrop: 'Selected graded crop',
+    buyerContactInfo: 'Buyer contact information',
+    buyerContactUnavailable: 'Contact details are unavailable in this browser profile.',
+    highestBidder: 'Current highest bidder',
     auction: 'Live crop auction',
     direct: 'Local / average market sale',
     listCrop: 'List crop for sale',
@@ -49,6 +62,10 @@ const copy = {
     farmLocation: 'Farm location',
     batchHelp: 'Selecting your Grade A/B/C inspection record fills crop, category, weight, and grade.',
     chooseChannel: 'Choose a sales channel',
+    workflowStepOne: 'Step 1 · Select a sales channel',
+    workflowStepTwo: 'Step 2 · Complete the listing',
+    changeChannel: 'Change channel',
+    selectChannelPrompt: 'Choose one sales channel to continue. Only its workflow will be shown.',
     auctionGate: 'Channel A: Live Crop Auction (requires crop authentication)',
     directChannel: 'Channel B: Local / Average Market Direct Sale',
     grade: 'Quality grade',
@@ -130,13 +147,17 @@ const copy = {
     orderPin: '4-digit Order Verification PIN',
     pinInstruction: 'Enter the PIN shown above to verify this order.',
     pinMismatch: 'The PIN does not match.',
-    orderTermsConfirm: 'I verify the crop quantity, locked market price, and fulfillment terms.',
+    orderTermsConfirm: 'I verify the crop quantity, product price, service charge, shipping fee, and fulfillment terms.',
     verified: 'Verified',
     continueVerification: 'Continue to verification',
     confirmPlaceOrder: 'Confirm & Place Order',
     cancel: 'Cancel',
     lockedPrice: 'Locked market price',
     trackingTab: 'Track Orders / Live Shipments',
+    marketplaceTab: 'Marketplace',
+    transactionsTab: 'Transaction History / Receipts',
+    auctionTracking: 'Live Auction Tracking',
+    directTracking: 'Local Market Tracking',
     trackingTitle: 'Live order fulfillment tracker',
     trackingId: 'Tracking ID',
     quantity: 'Quantity',
@@ -156,6 +177,41 @@ const copy = {
     simulationOff: 'Live simulation is paused',
     advanceStage: 'Advance Stage / Mark Dispatched',
     confirmDelivery: 'Confirm Delivery Received',
+    auctionId: 'Auction ID',
+    orderId: 'Order ID',
+    shippingFee: 'Shipping & handling',
+    buyerServiceCharge: 'Platform service charge (buyer)',
+    shippingPayer: 'Paid by buyer',
+    buyerPayable: 'Buyer total payable',
+    paymentMethod: 'Payment method',
+    paymentStatus: 'Payment status',
+    paymentNotRecorded: 'Not recorded — no payment integration',
+    shippingStatus: 'Shipping status',
+    confirmedStatus: 'Order confirmed',
+    processingStatus: 'Processing / collection',
+    inTransitStatus: 'In transit',
+    deliveredStatus: 'Delivery confirmed',
+    notAvailable: 'Not available for this older order',
+    transactionHistory: 'Transaction History / Receipts',
+    transactionHistoryHelp: 'Completed orders are recorded here after the buyer confirms delivery.',
+    filterChannel: 'Sales channel',
+    filterStatus: 'Payment status',
+    filterFrom: 'From date',
+    filterTo: 'To date',
+    allChannels: 'All channels',
+    allStatuses: 'All statuses',
+    noTransactions: 'No completed transaction records match these filters.',
+    openReceipt: 'View receipt',
+    printSavePdf: 'Print / Save as PDF',
+    transactionId: 'Transaction ID',
+    transactionDate: 'Transaction date',
+    receiptTitle: 'Marketplace transaction receipt',
+    receiptInstructions: 'Use your browser’s print dialog and choose “Save as PDF” to download this receipt.',
+    adminShippingFee: 'Standard shipping & handling fee (৳ per order)',
+    adminShippingFeeHelp: 'This fee is stored with each new order and is paid by the buyer. This local demo setting is not server-protected.',
+    saveShippingFee: 'Save shipping fee',
+    invalidShippingFee: 'Enter a valid shipping fee of zero or more.',
+    transactionNotRecordedLegacy: 'Delivery was confirmed, but no transaction receipt was created because this older order has no recorded shipping fee.',
     stage: 'Stage',
     pending: 'Pending',
     trackerReceipt: 'Order confirmation',
@@ -182,7 +238,7 @@ const copy = {
     bidError: 'Your bid must be at least the current highest bid plus the minimum increment.',
     stockError: 'Enter a purchase quantity within the remaining stock.',
     reserveError: 'The highest bid has not met the reserve price.',
-    localDemo: 'All transactions are simulated. No payment or external auction service is connected.',
+    localDemo: 'Marketplace records are stored in this browser only. Payment status and method are not recorded; no payment provider or external auction service is connected.',
     fulfillmentMode: 'Preferred fulfillment & service charge',
     selfDeliveryOption: 'Farmer Personal Self-Delivery — 0% Service Charge (keep 100% earnings)',
     platformDeliveryOption: 'Platform Logistics / Local Collection Hub — 5% Standard Service Fee',
@@ -205,8 +261,19 @@ const copy = {
   },
   bn: {
     title: 'দুই চ্যানেলের ফসল বাজার',
+    buyerTitle: 'ক্রেতার ফসলের বাজার',
+    buyerSubtitle: 'কৃষকের বিদ্যমান তালিকা দেখুন, নিলামে দর দিন এবং সরাসরি বিক্রির কেনাকাটা চালিয়ে যান।',
     subtitle: 'যাচাইকৃত লাইভ নিলাম অথবা নির্দিষ্ট দামে সরাসরি বিক্রির তালিকা দিন।',
     demoNote: 'লোকাল ডেমো বাজার: তালিকা, দর ও রসিদ এই ব্রাউজারে সংরক্ষিত হয়।',
+    gradedIntro: 'ফসলের মান যাচাই বিভাগে থাকা সব A-গ্রেড ফসলসহ অন্যান্য যোগ্য গ্রেডের ব্যাচ এখানে পাওয়া যাবে। বিস্তারিত ও তালিকাভুক্তির বিকল্প দেখতে একটি বাছুন।',
+    gradedCropList: 'আপনার মান যাচাইকৃত ফসল',
+    noGradedCrops: 'এখনও উপযুক্ত মান যাচাইয়ের রেকর্ড নেই। এখানে ফসল তালিকাভুক্ত করতে আগে মান যাচাই সম্পন্ন করুন।',
+    addGradedCrop: 'নতুন মান যাচাইকৃত ফসল যোগ করুন',
+    manualListing: 'নিজে তালিকার তথ্য দিন',
+    selectedCrop: 'নির্বাচিত মান যাচাইকৃত ফসল',
+    buyerContactInfo: 'ক্রেতার যোগাযোগের তথ্য',
+    buyerContactUnavailable: 'এই ব্রাউজার প্রোফাইলে যোগাযোগের তথ্য পাওয়া যায়নি।',
+    highestBidder: 'বর্তমান সর্বোচ্চ দরদাতা',
     auction: 'লাইভ ফসল নিলাম',
     direct: 'স্থানীয় / গড় বাজারে বিক্রি',
     listCrop: 'বিক্রির জন্য ফসল তালিকাভুক্ত করুন',
@@ -222,6 +289,10 @@ const copy = {
     farmLocation: 'খামারের অবস্থান',
     batchHelp: 'নিজের A/B/C গ্রেডের পরিদর্শন রেকর্ড বাছলে ফসল, শ্রেণি, ওজন ও গ্রেড পূরণ হবে।',
     chooseChannel: 'বিক্রির চ্যানেল বাছুন',
+    workflowStepOne: 'ধাপ ১ · বিক্রির চ্যানেল বাছুন',
+    workflowStepTwo: 'ধাপ ২ · তালিকার তথ্য পূরণ করুন',
+    changeChannel: 'চ্যানেল পরিবর্তন',
+    selectChannelPrompt: 'এগিয়ে যেতে একটি বিক্রির চ্যানেল বাছুন। শুধু নির্বাচিত চ্যানেলের প্রক্রিয়াটি দেখানো হবে।',
     auctionGate: 'চ্যানেল A: লাইভ ফসল নিলাম (ফসল যাচাইকরণ আবশ্যক)',
     directChannel: 'চ্যানেল B: স্থানীয় / গড় বাজারে সরাসরি বিক্রি',
     grade: 'মানের গ্রেড',
@@ -303,13 +374,17 @@ const copy = {
     orderPin: '৪ সংখ্যার অর্ডার যাচাইকরণ পিন',
     pinInstruction: 'অর্ডার যাচাই করতে উপরে দেখানো পিন লিখুন।',
     pinMismatch: 'পিনটি মেলেনি।',
-    orderTermsConfirm: 'আমি ফসলের পরিমাণ, নির্ধারিত বাজারদর ও পণ্য নেওয়ার শর্ত যাচাই করেছি।',
+    orderTermsConfirm: 'আমি ফসলের পরিমাণ, পণ্যের দাম, সার্ভিস চার্জ, পরিবহন ফি ও পণ্য নেওয়ার শর্ত যাচাই করেছি।',
     verified: 'যাচাইকৃত',
     continueVerification: 'যাচাই চালিয়ে যান',
     confirmPlaceOrder: 'নিশ্চিত করে অর্ডার দিন',
     cancel: 'বাতিল',
     lockedPrice: 'নির্ধারিত বাজারদর',
     trackingTab: 'অর্ডার ও চালান ট্র্যাক করুন',
+    marketplaceTab: 'বাজার',
+    transactionsTab: 'লেনদেনের ইতিহাস / রসিদ',
+    auctionTracking: 'লাইভ নিলাম ট্র্যাকিং',
+    directTracking: 'স্থানীয় বাজার ট্র্যাকিং',
     trackingTitle: 'লাইভ অর্ডার পূরণ ট্র্যাকার',
     trackingId: 'ট্র্যাকিং আইডি',
     quantity: 'পরিমাণ',
@@ -329,6 +404,41 @@ const copy = {
     simulationOff: 'লাইভ সিমুলেশন থামানো',
     advanceStage: 'পরবর্তী ধাপ / পাঠানো হয়েছে চিহ্নিত করুন',
     confirmDelivery: 'পণ্য পাওয়ার বিষয়টি নিশ্চিত করুন',
+    auctionId: 'নিলাম আইডি',
+    orderId: 'অর্ডার আইডি',
+    shippingFee: 'পরিবহন ও হ্যান্ডলিং',
+    buyerServiceCharge: 'প্ল্যাটফর্ম সার্ভিস চার্জ (ক্রেতা)',
+    shippingPayer: 'ক্রেতা বহন করবেন',
+    buyerPayable: 'ক্রেতার মোট প্রদেয়',
+    paymentMethod: 'পেমেন্ট পদ্ধতি',
+    paymentStatus: 'পেমেন্টের অবস্থা',
+    paymentNotRecorded: 'রেকর্ড নেই — পেমেন্ট সংযোগ নেই',
+    shippingStatus: 'পরিবহনের অবস্থা',
+    confirmedStatus: 'অর্ডার নিশ্চিত',
+    processingStatus: 'প্রক্রিয়াধীন / সংগ্রহ',
+    inTransitStatus: 'পথে রয়েছে',
+    deliveredStatus: 'পণ্য পাওয়া নিশ্চিত',
+    notAvailable: 'এই পুরোনো অর্ডারের তথ্য নেই',
+    transactionHistory: 'লেনদেনের ইতিহাস / রসিদ',
+    transactionHistoryHelp: 'ক্রেতা পণ্য পাওয়া নিশ্চিত করার পর সম্পন্ন অর্ডার এখানে সংরক্ষিত হবে।',
+    filterChannel: 'বিক্রির চ্যানেল',
+    filterStatus: 'পেমেন্টের অবস্থা',
+    filterFrom: 'শুরুর তারিখ',
+    filterTo: 'শেষের তারিখ',
+    allChannels: 'সব চ্যানেল',
+    allStatuses: 'সব অবস্থা',
+    noTransactions: 'এই ফিল্টারে কোনো সম্পন্ন লেনদেন পাওয়া যায়নি।',
+    openReceipt: 'রসিদ দেখুন',
+    printSavePdf: 'প্রিন্ট / PDF হিসেবে সংরক্ষণ',
+    transactionId: 'লেনদেন আইডি',
+    transactionDate: 'লেনদেনের তারিখ',
+    receiptTitle: 'বাজারের লেনদেনের রসিদ',
+    receiptInstructions: 'ব্রাউজারের প্রিন্ট অপশনে গিয়ে “Save as PDF” বেছে রসিদ ডাউনলোড করুন।',
+    adminShippingFee: 'স্ট্যান্ডার্ড পরিবহন ও হ্যান্ডলিং ফি (৳ প্রতি অর্ডার)',
+    adminShippingFeeHelp: 'নতুন অর্ডারের সঙ্গে এই ফি সংরক্ষিত হবে এবং ক্রেতা বহন করবেন। এই লোকাল ডেমো সেটিং সার্ভার-সুরক্ষিত নয়।',
+    saveShippingFee: 'পরিবহন ফি সংরক্ষণ',
+    invalidShippingFee: 'শূন্য বা তার বেশি একটি সঠিক পরিবহন ফি লিখুন।',
+    transactionNotRecordedLegacy: 'পণ্য পাওয়া নিশ্চিত হয়েছে, তবে পুরোনো অর্ডারে পরিবহন ফি রেকর্ড না থাকায় লেনদেনের রসিদ তৈরি হয়নি।',
     stage: 'ধাপ',
     pending: 'অপেক্ষমাণ',
     trackerReceipt: 'অর্ডার নিশ্চিতকরণ',
@@ -355,7 +465,7 @@ const copy = {
     bidError: 'আপনার দর বর্তমান সর্বোচ্চ দর ও ন্যূনতম বৃদ্ধির যোগফলের সমান বা বেশি হতে হবে।',
     stockError: 'অবশিষ্ট মজুতের মধ্যে কেনার পরিমাণ লিখুন।',
     reserveError: 'সর্বোচ্চ দর রিজার্ভ দামে পৌঁছায়নি।',
-    localDemo: 'সব লেনদেন ডেমো। কোনো পেমেন্ট বা বাইরের নিলাম সেবা যুক্ত নেই।',
+    localDemo: 'বাজারের রেকর্ড শুধু এই ব্রাউজারে থাকে। পেমেন্টের পদ্ধতি বা অবস্থা রেকর্ড হয় না; কোনো পেমেন্ট সেবা বা বাইরের নিলাম ব্যবস্থা যুক্ত নেই।',
     fulfillmentMode: 'পণ্য সরবরাহ ও সার্ভিস চার্জ বাছুন',
     selfDeliveryOption: 'কৃষকের নিজস্ব ডেলিভারি — ০% সার্ভিস চার্জ (১০০% আয় রাখুন)',
     platformDeliveryOption: 'প্ল্যাটফর্ম লজিস্টিকস / স্থানীয় সংগ্রহ কেন্দ্র — ৫% স্ট্যান্ডার্ড সার্ভিস ফি',
@@ -435,7 +545,7 @@ function compressPhoto(file: File): Promise<string> {
   });
 }
 
-function makeOrder(lot: CropSaleLot, buyer: SessionUser, channel: SaleChannel, quantityKg: number, unitPrice: number, fulfillment: FulfillmentMethod): MarketOrder {
+function makeOrder(lot: CropSaleLot, buyer: SessionUser, channel: SaleChannel, quantityKg: number, unitPrice: number, fulfillment: FulfillmentMethod, shippingFee: number): MarketOrder {
   const createdAt = new Date().toISOString();
   const fulfillmentMode = lot.fulfillmentMode || 'platform-managed';
   const grossSaleValue = quantityKg * unitPrice;
@@ -454,6 +564,8 @@ function makeOrder(lot: CropSaleLot, buyer: SessionUser, channel: SaleChannel, q
     fulfillment,
     fulfillmentMode,
     ...payout,
+    shippingFee,
+    buyerPayableTotal: grossSaleValue + payout.serviceChargeDeducted + shippingFee,
     buyerLocation: buyer.location?.address || '',
     tracker: createFulfillmentTracker(channel, createdAt),
     createdAt,
@@ -567,6 +679,7 @@ function settleExpiredAuctions(data: CropMarketplaceData, now: number): { data: 
       const fulfillmentMode = lot.fulfillmentMode || lot.auction.fulfillmentMode || 'platform-managed';
       const total = lot.weightKg * winner.amount;
       const payout = calculatePayout(total, fulfillmentMode);
+      const shippingFee = data.standardShippingFee;
       const createdAt = new Date(now).toISOString();
       orders.push({
         id: createMarketplaceId('KB-DEAL'),
@@ -582,6 +695,8 @@ function settleExpiredAuctions(data: CropMarketplaceData, now: number): { data: 
         fulfillment: fulfillmentMode === 'self-delivery' ? 'Farmer Personal Self-Delivery' : 'Local Collection Hub Drop-off',
         fulfillmentMode,
         ...payout,
+        shippingFee,
+        buyerPayableTotal: total + payout.serviceChargeDeducted + shippingFee,
         buyerLocation: winner.bidderLocation || '',
         tracker: createFulfillmentTracker('auction', createdAt),
         createdAt,
@@ -590,21 +705,51 @@ function settleExpiredAuctions(data: CropMarketplaceData, now: number): { data: 
     }
     return { ...lot, status: 'expired' as const };
   });
-  return { data: changed ? { lots, orders } : data, changed };
+  return { data: changed ? { ...data, lots, orders } : data, changed };
 }
 
-export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
+export default function CropMarketplace({ lang, user, onOpenAuth, onOpenFarmerAuth, onOpenMarketplaceAuth, onOpenQuality, onViewChange, onToast, buyerMode = false, initialView = 'marketplace', viewRequest = 0 }: {
   lang: Language;
   user: SessionUser | null;
   onOpenAuth: () => void;
+  onOpenFarmerAuth?: (view: SaleChannel | 'tracking' | 'marketplace' | 'transactions') => void;
+  onOpenMarketplaceAuth?: (view: SaleChannel | 'tracking' | 'marketplace' | 'transactions') => void;
+  onViewChange?: (view: SaleChannel | 'tracking' | 'marketplace' | 'transactions') => void;
+  onOpenQuality: () => void;
   onToast: (message: string) => void;
+  buyerMode?: boolean;
+  initialView?: SaleChannel | 'tracking' | 'marketplace' | 'transactions';
+  viewRequest?: number;
 }) {
   const c = copy[lang];
-  const [data, setData] = useState<CropMarketplaceData>({ lots: [], orders: [] });
+  const hasMarketAccess = hasUserRole(user, 'farmer') || hasUserRole(user, 'buyer');
+  const requestMarketplaceAuth = () => onOpenMarketplaceAuth ? onOpenMarketplaceAuth(channelView) : onOpenAuth();
+  const requestFarmerAuth = () => onOpenFarmerAuth ? onOpenFarmerAuth(channelView) : onOpenAuth();
+  const [data, setData] = useState<CropMarketplaceData>({
+    lots: [],
+    orders: [],
+    transactions: [],
+    standardShippingFee: DEFAULT_STANDARD_SHIPPING_FEE,
+  });
   const [batches, setBatches] = useState<QualityBatch[]>([]);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
-  const [channelView, setChannelView] = useState<SaleChannel | 'tracking'>('auction');
+  const [channelView, setChannelView] = useState<SaleChannel | 'tracking' | 'marketplace' | 'transactions'>(initialView);
+  const changeChannelView = (view: SaleChannel | 'tracking' | 'marketplace' | 'transactions') => {
+    setChannelView(view);
+    onViewChange?.(view);
+  };
+  useEffect(() => { setChannelView(initialView); }, [initialView, viewRequest]);
+  const [trackingChannel, setTrackingChannel] = useState<SaleChannel>('auction');
+  const [transactionChannelFilter, setTransactionChannelFilter] = useState<'all' | SaleChannel>('all');
+  const [transactionStatusFilter, setTransactionStatusFilter] = useState<'all' | 'not-integrated'>('all');
+  const [transactionFrom, setTransactionFrom] = useState('');
+  const [transactionTo, setTransactionTo] = useState('');
+  const [selectedTransaction, setSelectedTransaction] = useState<MarketplaceTransaction | null>(null);
+  const [shippingFeeInput, setShippingFeeInput] = useState(String(DEFAULT_STANDARD_SHIPPING_FEE));
+  const [listingEditorOpen, setListingEditorOpen] = useState(false);
+  const [listingStep, setListingStep] = useState<1 | 2>(1);
+  const [revealedBuyerContacts, setRevealedBuyerContacts] = useState<Record<string, { bidderId: string; contact: string | null }>>({});
   const [referenceGrade, setReferenceGrade] = useState<CropGrade>('B');
   const [now, setNow] = useState(Date.now());
   const [pendingDirectOrder, setPendingDirectOrder] = useState<{
@@ -614,6 +759,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
     total: number;
     fulfillment: FulfillmentMethod;
     fulfillmentMode: FulfillmentMode;
+    shippingFee: number;
     pin: string;
     step: 1 | 2;
   } | null>(null);
@@ -644,6 +790,11 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   const [directVerified, setDirectVerified] = useState(false);
   const [purchaseQuantities, setPurchaseQuantities] = useState<Record<string, string>>({});
   const [bidDrafts, setBidDrafts] = useState<Record<string, string>>({});
+  const marketplaceAdminContacts = (import.meta.env.VITE_MARKETPLACE_ADMIN_CONTACTS || '')
+    .split(',')
+    .map(normalizeContact)
+    .filter(Boolean);
+  const isMarketplaceAdmin = Boolean(user?.contact && marketplaceAdminContacts.includes(normalizeContact(user.contact)));
 
   const farmerBatches = useMemo(() => batches.filter((batch) =>
     batch.farmerId === user?.id &&
@@ -668,11 +819,24 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   const estimatorPrice = Math.max(0, Number(listingChannel === 'auction' ? startingBid : directPrice) || 0);
   const estimatorGross = estimatorWeight * estimatorPrice;
   const estimatorPayout = calculatePayout(estimatorGross, fulfillmentMode);
+  const myTransactions = useMemo(() => data.transactions
+    .filter((transaction) => transaction.sellerId === user?.id || transaction.buyerId === user?.id)
+    .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)), [data.transactions, user?.id]);
+  const filteredTransactions = myTransactions.filter((transaction) => (
+    (transactionChannelFilter === 'all' || transaction.channel === transactionChannelFilter) &&
+    (transactionStatusFilter === 'all' || transaction.paymentStatus === transactionStatusFilter) &&
+    (!transactionFrom || transaction.completedAt.slice(0, 10) >= transactionFrom) &&
+    (!transactionTo || transaction.completedAt.slice(0, 10) <= transactionTo)
+  ));
 
   const changeFulfillmentMode = (mode: FulfillmentMode) => {
     setFulfillmentMode(mode);
     setFulfillment(mode === 'self-delivery' ? 'Farmer Personal Self-Delivery' : 'Local Collection Hub Drop-off');
   };
+
+  useEffect(() => {
+    setShippingFeeInput(String(data.standardShippingFee));
+  }, [data.standardShippingFee]);
 
   useEffect(() => {
     try {
@@ -702,7 +866,8 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
         const myNewOrder = newlyCreated.find((order) => order.sellerId === user?.id || order.buyerId === user?.id);
         if (myNewOrder) {
           setFocusedOrderId(myNewOrder.id);
-          setChannelView('tracking');
+          setTrackingChannel(myNewOrder.channel);
+          changeChannelView('tracking');
         }
         setData(next);
         setLoadError('');
@@ -726,10 +891,42 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
     setError('');
   };
 
+  const saveStandardShippingFee = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const fee = Number(shippingFeeInput);
+    if (!Number.isFinite(fee) || fee < 0) {
+      setError(c.invalidShippingFee);
+      return;
+    }
+    try {
+      const latest = loadCropMarketplace();
+      commit({ ...latest, standardShippingFee: fee });
+      onToast(lang === 'bn' ? 'স্ট্যান্ডার্ড পরিবহন ফি সংরক্ষণ হয়েছে।' : 'Standard shipping fee saved.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : c.submitError);
+    }
+  };
+
+  const printTransactionReceipt = () => {
+    const root = document.documentElement;
+    const cleanup = () => root.classList.remove('market-transaction-print');
+    root.classList.add('market-transaction-print');
+    window.addEventListener('afterprint', cleanup, { once: true });
+    window.print();
+  };
+
+  const selectListingChannel = (channel: SaleChannel) => {
+    setListingChannel(channel);
+    if (channel === 'auction') setDirectVerified(false);
+    setListingStep(2);
+    setError('');
+  };
+
   const updateBatch = (value: string) => {
     setBatchId(value);
     const batch = farmerBatches.find((item) => item.id === value);
     if (!batch) return;
+    setListingEditorOpen(true);
     setCrop(batch.crop);
     setCategory(batch.category);
     setWeight(String(batch.weightKg));
@@ -739,6 +936,14 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
     setDirectVerified(false);
     const reference = marketReferenceFor(batch.crop, batch.category);
     setDirectPrice((reference.average * gradePriceMultiplier(batch.grade as CropGrade)).toFixed(2));
+  };
+
+  const revealBuyerContact = (lotId: string, bidderId: string) => {
+    if (!user || !hasUserRole(user, 'farmer') || !data.lots.some((lot) => lot.id === lotId && lot.farmerId === user.id)) return;
+    setRevealedBuyerContacts((current) => ({
+      ...current,
+      [lotId]: { bidderId, contact: getUserContactById(bidderId) ?? null },
+    }));
   };
 
   const updatePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -799,8 +1004,8 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   const publishListing = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
-    if (!user || user.role !== 'farmer') {
-      onOpenAuth();
+    if (!user || !hasUserRole(user, 'farmer')) {
+      requestFarmerAuth();
       return;
     }
     const numericWeight = Number(weight);
@@ -879,7 +1084,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
         createdAt: nowDate.toISOString(),
       };
       commit({ ...latest, lots: [lot, ...latest.lots] });
-      setChannelView(listingChannel);
+      changeChannelView(listingChannel);
       setBatchId('');
       setCrop('Potato');
       setCategory('Root Vegetables');
@@ -894,6 +1099,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
       setAddressConfirmation('');
       setLocationMatched(false);
       setDirectVerified(false);
+      setListingStep(1);
       onToast(lang === 'bn' ? 'ফসলের তালিকা প্রকাশ হয়েছে।' : 'Crop listing published.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : c.submitError);
@@ -901,6 +1107,10 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   };
 
   const acceptHighestBid = (lot: CropSaleLot) => {
+    if (!user || !hasUserRole(user, 'farmer') || user.id !== lot.farmerId) {
+      requestFarmerAuth();
+      return;
+    }
     if (!lot.auction || lot.auction.bids.length === 0) return;
     const highest = bestBidAmount(lot);
     if (lot.auction.reservePrice !== undefined && highest < lot.auction.reservePrice) {
@@ -915,6 +1125,8 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
       const createdAt = new Date().toISOString();
       const mode = target.fulfillmentMode || target.auction.fulfillmentMode || 'platform-managed';
       const total = target.weightKg * winner.amount;
+      const payout = calculatePayout(total, mode);
+      const shippingFee = latest.standardShippingFee;
       const order: MarketOrder = {
         id: createMarketplaceId('KB-DEAL'),
         lotId: target.id,
@@ -928,14 +1140,17 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
         total,
         fulfillment: mode === 'self-delivery' ? 'Farmer Personal Self-Delivery' : 'Local Collection Hub Drop-off',
         fulfillmentMode: mode,
-        ...calculatePayout(total, mode),
+        ...payout,
+        shippingFee,
+        buyerPayableTotal: total + payout.serviceChargeDeducted + shippingFee,
         buyerLocation: winner.bidderLocation || '',
         tracker: createFulfillmentTracker('auction', createdAt),
         createdAt,
       };
-      commit({ lots: latest.lots.map((item) => item.id === target.id ? { ...item, status: 'sold' } : item), orders: [order, ...latest.orders] });
+      commit({ ...latest, lots: latest.lots.map((item) => item.id === target.id ? { ...item, status: 'sold' } : item), orders: [order, ...latest.orders] });
       setFocusedOrderId(order.id);
-      setChannelView('tracking');
+      setTrackingChannel('auction');
+      changeChannelView('tracking');
       onToast(lang === 'bn' ? 'নিলাম সম্পন্ন; চুক্তি ও পিকআপ রসিদ তৈরি হয়েছে।' : 'Auction completed; deal and pickup receipt generated.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : c.submitError);
@@ -943,6 +1158,10 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   };
 
   const moveToDirect = (lot: CropSaleLot) => {
+    if (!user || !hasUserRole(user, 'farmer') || user.id !== lot.farmerId) {
+      requestFarmerAuth();
+      return;
+    }
     if (!lot.auction || lot.status !== 'expired') return;
     try {
       const latest = loadCropMarketplace();
@@ -964,7 +1183,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
           },
         } : item),
       });
-      setChannelView('direct');
+      changeChannelView('direct');
       onToast(lang === 'bn' ? 'ফসলটি সরাসরি বাজারে দেওয়া হয়েছে।' : 'Crop moved to the direct market.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : c.submitError);
@@ -973,8 +1192,8 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
 
   const placeBid = (event: FormEvent<HTMLFormElement>, lot: CropSaleLot) => {
     event.preventDefault();
-    if (!user) {
-      onOpenAuth();
+    if (!hasMarketAccess || !user) {
+      requestMarketplaceAuth();
       return;
     }
     const formData = new FormData(event.currentTarget);
@@ -1013,8 +1232,8 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
 
   const buyDirect = (event: FormEvent<HTMLFormElement>, lot: CropSaleLot) => {
     event.preventDefault();
-    if (!user) {
-      onOpenAuth();
+    if (!hasMarketAccess || !user) {
+      requestMarketplaceAuth();
       return;
     }
     try {
@@ -1040,6 +1259,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
         total: quantityKg * target.direct.pricePerKg,
         fulfillment: target.direct.fulfillment,
         fulfillmentMode: target.fulfillmentMode || 'platform-managed',
+        shippingFee: latest.standardShippingFee,
         pin: generateOrderPin(),
         step: 1,
       });
@@ -1052,6 +1272,10 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   };
 
   const confirmDirectOrder = () => {
+    if (!hasMarketAccess || !user) {
+      requestMarketplaceAuth();
+      return;
+    }
     if (!user || !pendingDirectOrder || !termsConfirmed || enteredPin !== pendingDirectOrder.pin) return;
     try {
       const latest = loadCropMarketplace();
@@ -1077,9 +1301,11 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
         pendingDirectOrder.quantityKg,
         pendingDirectOrder.unitPrice,
         pendingDirectOrder.fulfillment,
+        pendingDirectOrder.shippingFee,
       );
       const remainingKg = Math.max(0, target.direct.remainingKg - pendingDirectOrder.quantityKg);
       commit({
+        ...latest,
         lots: latest.lots.map((item) => item.id === target.id ? {
           ...item,
           status: remainingKg === 0 ? 'sold-out' : 'available',
@@ -1090,7 +1316,8 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
       setPurchaseQuantities((old) => ({ ...old, [target.id]: '' }));
       setPendingDirectOrder(null);
       setFocusedOrderId(order.id);
-      setChannelView('tracking');
+      setTrackingChannel('direct');
+      changeChannelView('tracking');
       onToast(lang === 'bn' ? `অর্ডার নিশ্চিত হয়েছে: ${order.id}` : `Order confirmed: ${order.id}`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : c.submitError);
@@ -1098,10 +1325,14 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   };
 
   const updateTracker = (orderId: string, transform: (tracker: FulfillmentTracker, order: MarketOrder) => FulfillmentTracker) => {
+    if (!hasMarketAccess || !user) {
+      onOpenAuth();
+      return;
+    }
     try {
       const latest = loadCropMarketplace();
       const target = latest.orders.find((order) => order.id === orderId);
-      if (!target?.tracker) return;
+      if (!target?.tracker || (target.sellerId !== user.id && target.buyerId !== user.id)) return;
       commit({
         ...latest,
         orders: latest.orders.map((order) => order.id === orderId
@@ -1114,6 +1345,10 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   };
 
   const toggleTrackerSimulation = (order: MarketOrder) => {
+    if (!hasMarketAccess || !user) {
+      onOpenAuth();
+      return;
+    }
     if (!order.tracker) return;
     const starting = !order.tracker.simulateLive;
     const createdAt = new Date().toISOString();
@@ -1126,7 +1361,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   };
 
   const advanceOrderStage = (order: MarketOrder) => {
-    if (!user || user.id !== order.sellerId || !order.tracker) return;
+    if (!user || !hasUserRole(user, 'farmer') || user.id !== order.sellerId || !order.tracker) return;
     const lastStage = order.channel === 'auction' ? 4 : 3;
     const nextStage = order.tracker.currentStage + 1;
     if (nextStage >= lastStage) return;
@@ -1150,29 +1385,63 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   };
 
   const confirmDelivery = (order: MarketOrder) => {
-    if (!user || user.id !== order.buyerId || !order.tracker) return;
+    if (!hasMarketAccess || !user || user.id !== order.buyerId || !order.tracker) return;
     const finalStage = order.channel === 'auction' ? 4 : 3;
-    if (order.tracker.currentStage !== finalStage - 1) return;
-    const createdAt = new Date().toISOString();
-    updateTracker(order.id, (tracker) => {
-      const milestoneTimestamps = [...tracker.milestoneTimestamps];
+    try {
+      const latest = loadCropMarketplace();
+      const target = latest.orders.find((item) => item.id === order.id);
+      if (!target?.tracker || target.tracker.currentStage !== finalStage - 1) return;
+      const createdAt = new Date().toISOString();
+      const milestoneTimestamps = [...target.tracker.milestoneTimestamps];
       milestoneTimestamps[finalStage] = createdAt;
-      return {
-        ...tracker,
+      const tracker: FulfillmentTracker = {
+        ...target.tracker,
         currentStage: finalStage,
         progressPercent: 100,
         routeProgressPercent: 100,
         etaSeconds: 0,
         milestoneTimestamps,
-        activity: [...tracker.activity, createTrackerActivity('delivered', finalStage, createdAt)],
+        activity: [...target.tracker.activity, createTrackerActivity('delivered', finalStage, createdAt)],
         simulateLive: false,
         updatedAt: createdAt,
       };
-    });
+      const completedOrder = { ...target, tracker };
+      const alreadyRecorded = latest.transactions.some((transaction) => transaction.orderId === target.id);
+      const shippingFee = target.shippingFee;
+      const buyerPayableTotal = target.buyerPayableTotal;
+      const lot = latest.lots.find((item) => item.id === target.lotId);
+      const transaction: MarketplaceTransaction | null = !alreadyRecorded &&
+        typeof shippingFee === 'number' && typeof buyerPayableTotal === 'number' ? {
+        id: `KB-TXN-${target.id}`,
+        orderId: target.id,
+        lotId: target.lotId,
+        channel: target.channel,
+        crop: lot?.crop || target.lotId,
+        sellerId: target.sellerId,
+        sellerName: target.sellerName,
+        buyerId: target.buyerId,
+        buyerName: target.buyerName,
+        productAmount: target.total,
+        platformServiceCharge: getOrderPayout(target).serviceChargeDeducted,
+        shippingFee,
+        totalPayable: buyerPayableTotal,
+        paymentMethod: 'not-recorded',
+        paymentStatus: 'not-integrated',
+        completedAt: createdAt,
+      } : null;
+      commit({
+        ...latest,
+        orders: latest.orders.map((item) => item.id === target.id ? completedOrder : item),
+        transactions: transaction ? [transaction, ...latest.transactions] : latest.transactions,
+      });
+      if (!alreadyRecorded && !transaction) onToast(c.transactionNotRecordedLegacy);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : c.submitError);
+    }
   };
 
   const switchOrderToSelfDelivery = (order: MarketOrder) => {
-    if (!user || user.id !== order.sellerId || !order.tracker || order.fulfillmentMode !== 'platform-managed') return;
+    if (!user || !hasUserRole(user, 'farmer') || user.id !== order.sellerId || !order.tracker || order.fulfillmentMode !== 'platform-managed') return;
     try {
       const latest = loadCropMarketplace();
       const target = latest.orders.find((item) => item.id === order.id);
@@ -1188,6 +1457,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
           fulfillment: 'Farmer Personal Self-Delivery',
           fulfillmentMode: 'self-delivery',
           ...payout,
+          buyerPayableTotal: target.total + payout.serviceChargeDeducted + (target.shippingFee || 0),
           tracker: {
             ...target.tracker!,
             activity: [...target.tracker!.activity, createTrackerActivity('fulfillment-changed', target.tracker!.currentStage, createdAt)],
@@ -1201,7 +1471,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
   };
 
   const switchLotToSelfDelivery = (lot: CropSaleLot) => {
-    if (!user || user.id !== lot.farmerId) return;
+    if (!user || !hasUserRole(user, 'farmer') || user.id !== lot.farmerId) return;
     try {
       const latest = loadCropMarketplace();
       const target = latest.lots.find((item) => item.id === lot.id);
@@ -1241,8 +1511,12 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
     if (b.id === focusedOrderId) return 1;
     return Date.parse(b.createdAt) - Date.parse(a.createdAt);
   });
+  const visibleTrackerOrders = trackerOrders.filter((order) => order.channel === trackingChannel);
   const pendingLot = pendingDirectOrder ? data.lots.find((lot) => lot.id === pendingDirectOrder.lotId) : undefined;
   const pendingPayout = pendingDirectOrder ? calculatePayout(pendingDirectOrder.total, pendingDirectOrder.fulfillmentMode) : undefined;
+  const pendingBuyerTotal = pendingDirectOrder
+    ? pendingDirectOrder.total + (pendingPayout?.serviceChargeDeducted || 0) + pendingDirectOrder.shippingFee
+    : 0;
   const pinMatches = Boolean(pendingDirectOrder && enteredPin === pendingDirectOrder.pin);
   const myActiveAuctionCount = ownLots.filter((lot) => lot.channel === 'auction' && lot.status === 'active').length;
   const myDirectStock = ownLots.filter((lot) => lot.channel === 'direct' && lot.status === 'available').reduce((sum, lot) => sum + (lot.direct?.remainingKg || 0), 0);
@@ -1255,14 +1529,21 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
     const orderPayout = getOrderPayout(order);
     const stages = order.channel === 'auction'
       ? lang === 'bn'
-        ? ['নিলাম জিতেছেন ও চুক্তি নিশ্চিত', 'ফসল সংগ্রহ ও সিল করা', 'পাঠানোর আগে ওজন ও মান যাচাই', orderMode === 'self-delivery' ? 'কৃষকের নিজস্ব ডেলিভারি পথে' : 'ক্রেতার পথে', 'পণ্য পৌঁছেছে ও পেমেন্ট ছাড়া হয়েছে']
-        : ['Auction won & deal confirmed', 'Lot harvesting & tamper-proof sealing', 'Pre-dispatch weight & grade check', orderMode === 'self-delivery' ? 'Farmer Personal Delivery En Route' : 'In transit to buyer', 'Delivered & payment released']
+        ? ['নিলাম জিতেছেন ও চুক্তি নিশ্চিত', 'ফসল সংগ্রহ ও সিল করা', 'পাঠানোর আগে ওজন ও মান যাচাই', orderMode === 'self-delivery' ? 'কৃষকের নিজস্ব ডেলিভারি পথে' : 'ক্রেতার পথে', 'পণ্য পৌঁছেছে; পেমেন্ট রেকর্ড নেই']
+        : ['Auction won & deal confirmed', 'Lot harvesting & tamper-proof sealing', 'Pre-dispatch weight & grade check', orderMode === 'self-delivery' ? 'Farmer Personal Delivery En Route' : 'In transit to buyer', 'Delivered; payment not recorded']
       : lang === 'bn'
         ? ['দুই ধাপে যাচাইকৃত অর্ডার নিশ্চিত', 'ওজন ও প্যাকিং', orderMode === 'self-delivery' ? 'কৃষকের নিজস্ব ডেলিভারি পথে' : order.fulfillment === 'Farm-Gate Pickup' ? 'পণ্য পাঠানো হয়েছে' : 'স্থানীয় সংগ্রহ কেন্দ্রে প্রস্তুত', 'পণ্য সংগ্রহ / পৌঁছেছে']
         : ['Double-verified market order confirmed', 'Order weighing & packing', orderMode === 'self-delivery' ? 'Farmer Personal Delivery En Route' : order.fulfillment === 'Farm-Gate Pickup' ? 'Out for delivery' : 'Ready at Local Collection Hub', 'Order picked up / delivered'];
     const finalStage = stages.length - 1;
     const transitStage = order.channel === 'auction' ? 3 : 2;
     const fulfilled = tracker.currentStage === finalStage;
+    const shippingStatus = fulfilled
+      ? c.deliveredStatus
+      : tracker.currentStage >= transitStage
+        ? c.inTransitStatus
+        : tracker.currentStage > 0
+          ? c.processingStatus
+          : c.confirmedStatus;
     const eventLabel = (type: string) => ({
       confirmed: c.activityConfirmed,
       'stage-advanced': c.activityAdvanced,
@@ -1278,14 +1559,24 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
       {order.id === focusedOrderId && <div className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
         <p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">{c.trackerReceipt}</p>
         <p className="mt-1 text-sm font-extrabold text-emerald-950">{order.channel === 'auction' ? c.receipt : c.orderReceipt} · {order.id}</p>
-        <p className="mt-1 text-xs text-emerald-900">{lot?.crop || order.lotId} · {order.quantityKg} kg · {c.total}: {money(order.total, lang)}</p>
+        <p className="mt-1 text-xs text-emerald-900">{lot?.crop || order.lotId} · {order.quantityKg} kg · {c.grossSaleValue}: {money(order.total, lang)}</p>
       </div>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">{c.trackingId}</p><h3 className="mt-1 text-lg font-black text-slate-900">{tracker.id}</h3><p className="mt-1 text-xs text-slate-500">{lot?.crop || order.lotId} · {order.channel === 'auction' ? c.auction : c.direct}</p></div>
         <div className="flex flex-wrap gap-2"><SmallTag tone={orderMode === 'self-delivery' ? 'green' : 'amber'}>{orderMode === 'self-delivery' ? c.selfFeeBadge : orderMode === 'platform-managed' ? c.platformFeeBadge : c.legacyFeeBadge}</SmallTag><SmallTag tone={fulfilled ? 'green' : 'blue'}>{fulfilled ? stages[finalStage] : `${c.stage} ${tracker.currentStage + 1}/${stages.length}`}</SmallTag></div>
       </div>
       <div className="mt-4 grid gap-2 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+        <p><strong>{c.orderId}:</strong> {order.id}</p>
+        <p><strong>{c.seller}:</strong> {order.sellerName}</p>
+        <p><strong>{c.buyerLabel}:</strong> {order.buyerName}</p>
+        <p><strong>{c.shippingFee} ({c.shippingPayer}):</strong> {order.shippingFee === undefined ? c.notAvailable : money(order.shippingFee, lang)}</p>
+        <p><strong>{c.buyerPayable}:</strong> {order.buyerPayableTotal === undefined ? c.notAvailable : money(order.buyerPayableTotal, lang)}</p>
+        <p><strong>{c.paymentStatus}:</strong> {c.paymentNotRecorded}</p>
+        <p><strong>{c.paymentMethod}:</strong> {c.paymentNotRecorded}</p>
+        <p><strong>{c.shippingStatus}:</strong> {shippingStatus}</p>
         {order.channel === 'auction' ? <>
+          <p><strong>{c.auctionId}:</strong> {order.lotId}</p>
+          <p><strong>{c.winningBidTotal}:</strong> {money(order.unitPrice, lang)}/kg</p>
           <p><strong>{c.winningBidTotal}:</strong> {money(order.total, lang)}</p>
           <p><strong>{c.quantity}:</strong> {order.quantityKg} kg</p>
           <p><strong>{c.grade}:</strong> {lot?.grade === 'Ungraded' ? c.ungraded : `Grade ${lot?.grade || '—'}`}</p>
@@ -1298,7 +1589,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
         </> : <>
           <p><strong>{c.quantity}:</strong> {order.quantityKg} kg</p>
           <p><strong>{c.lockedPrice}:</strong> {money(order.unitPrice, lang)}/kg</p>
-          <p><strong>{c.total}:</strong> {money(order.total, lang)}</p>
+          <p><strong>{c.grossSaleValue}:</strong> {money(order.total, lang)}</p>
           <p><strong>{c.serviceCharge} ({orderPayout.serviceChargePercent}%):</strong> {money(orderPayout.serviceChargeDeducted, lang)}</p>
           <p><strong>{c.netPayout}:</strong> {money(orderPayout.netFarmerPayout, lang)}</p>
           <p><strong>{c.fulfillment}:</strong> {order.fulfillment === 'Farmer Personal Self-Delivery' ? c.selfFeeBadge : order.fulfillment === 'Farm-Gate Pickup' ? c.pickup : c.hubDrop}</p>
@@ -1327,10 +1618,10 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
         <p className="mt-1 text-[10px] font-bold text-sky-900">{order.fulfillment === 'Local Collection Hub Drop-off' ? `${c.pickupWindow}: ${tracker.etaSeconds ? formatCountdown(tracker.etaSeconds, lang) : c.pending}` : `${c.eta}: ${tracker.etaSeconds ? formatCountdown(tracker.etaSeconds, lang) : c.pending}`}</p>
       </div>}
       <div className="mt-4 flex flex-wrap gap-2">
-        {!fulfilled && <button type="button" onClick={() => toggleTrackerSimulation(order)} className={`rounded-lg px-3 py-2 text-xs font-extrabold ${tracker.simulateLive ? 'bg-amber-100 text-amber-900' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{tracker.simulateLive ? c.simulationOn : c.simulateProgress}</button>}
-        {user?.id === order.sellerId && orderMode === 'platform-managed' && tracker.currentStage < transitStage && <button type="button" onClick={() => switchOrderToSelfDelivery(order)} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">{c.switchSelfDelivery}</button>}
-        {user?.id === order.sellerId && tracker.currentStage < finalStage - 1 && <button type="button" onClick={() => advanceOrderStage(order)} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-900">{c.advanceStage}</button>}
-        {user?.id === order.buyerId && tracker.currentStage === finalStage - 1 && <button type="button" onClick={() => confirmDelivery(order)} className="rounded-lg bg-sky-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-sky-800">{c.confirmDelivery}</button>}
+        {!fulfilled && hasMarketAccess && (user?.id === order.sellerId || user?.id === order.buyerId) && <button type="button" onClick={() => toggleTrackerSimulation(order)} className={`rounded-lg px-3 py-2 text-xs font-extrabold ${tracker.simulateLive ? 'bg-amber-100 text-amber-900' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{tracker.simulateLive ? c.simulationOn : c.simulateProgress}</button>}
+        {hasUserRole(user, 'farmer') && user?.id === order.sellerId && orderMode === 'platform-managed' && tracker.currentStage < transitStage && <button type="button" onClick={() => switchOrderToSelfDelivery(order)} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">{c.switchSelfDelivery}</button>}
+        {hasUserRole(user, 'farmer') && user?.id === order.sellerId && tracker.currentStage < finalStage - 1 && <button type="button" onClick={() => advanceOrderStage(order)} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-900">{c.advanceStage}</button>}
+        {hasMarketAccess && user?.id === order.buyerId && tracker.currentStage === finalStage - 1 && <button type="button" onClick={() => confirmDelivery(order)} className="rounded-lg bg-sky-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-sky-800">{c.confirmDelivery}</button>}
       </div>
       <div className="mt-4 border-t border-slate-100 pt-3">
         <p className="text-xs font-extrabold text-slate-700">{c.activityLog}</p>
@@ -1341,24 +1632,79 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
 
   return <div className="space-y-5">
     <Card className="overflow-hidden">
-      <div className="bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-800 p-5 text-white sm:p-7">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="border-b border-emerald-100 bg-gradient-to-br from-emerald-50/90 via-white to-white p-5 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-2xl">
-            <SmallTag tone="green"><Sprout size={13} /> {c.title}</SmallTag>
-            <p className="mt-3 text-sm leading-6 text-emerald-50/85">{c.subtitle}</p>
-            <p className="mt-2 text-[11px] leading-5 text-emerald-100/70">{c.demoNote}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setChannelView('auction')} className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${channelView === 'auction' ? 'bg-white text-emerald-900' : 'border border-white/20 text-white hover:bg-white/10'}`}><Timer size={14} className="mr-1 inline" />{c.auction}</button>
-            <button type="button" onClick={() => setChannelView('direct')} className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${channelView === 'direct' ? 'bg-white text-emerald-900' : 'border border-white/20 text-white hover:bg-white/10'}`}><Tag size={14} className="mr-1 inline" />{c.direct}</button>
-            <button type="button" onClick={() => setChannelView('tracking')} className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${channelView === 'tracking' ? 'bg-white text-emerald-900' : 'border border-white/20 text-white hover:bg-white/10'}`}><Truck size={14} className="mr-1 inline" />{c.trackingTab}</button>
+            <SmallTag tone="green"><Sprout size={13} /> {buyerMode ? c.buyerTitle : c.title}</SmallTag>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{buyerMode ? c.buyerSubtitle : c.subtitle}</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-400">{c.demoNote}</p>
           </div>
         </div>
+        {!buyerMode && <nav aria-label={lang === 'bn' ? 'বাজারের বিভাগ' : 'Marketplace sections'} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <button type="button" aria-pressed={channelView === 'marketplace'} onClick={() => changeChannelView('marketplace')} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${channelView === 'marketplace' ? 'bg-emerald-800 text-white shadow-sm' : 'border border-emerald-100 bg-white text-slate-600 hover:bg-emerald-50'}`}><Sprout size={15} />{c.marketplaceTab}</button>
+          <button type="button" aria-pressed={channelView === 'auction'} onClick={() => changeChannelView('auction')} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${channelView === 'auction' ? 'bg-emerald-800 text-white shadow-sm' : 'border border-emerald-100 bg-white text-slate-600 hover:bg-emerald-50'}`}><Timer size={15} />{c.auction}</button>
+          <button type="button" aria-pressed={channelView === 'direct'} onClick={() => changeChannelView('direct')} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${channelView === 'direct' ? 'bg-emerald-800 text-white shadow-sm' : 'border border-emerald-100 bg-white text-slate-600 hover:bg-emerald-50'}`}><Tag size={15} />{c.direct}</button>
+          <button type="button" aria-pressed={channelView === 'tracking'} onClick={() => changeChannelView('tracking')} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${channelView === 'tracking' ? 'bg-emerald-800 text-white shadow-sm' : 'border border-emerald-100 bg-white text-slate-600 hover:bg-emerald-50'}`}><Truck size={15} />{c.trackingTab}</button>
+          <button type="button" aria-pressed={channelView === 'transactions'} onClick={() => changeChannelView('transactions')} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${channelView === 'transactions' ? 'bg-emerald-800 text-white shadow-sm' : 'border border-emerald-100 bg-white text-slate-600 hover:bg-emerald-50'}`}><PackageCheck size={15} />{c.transactionsTab}</button>
+        </nav>}
       </div>
 
-      {user?.role === 'farmer' ? <section className="border-b border-slate-100 p-5 sm:p-6">
+      {channelView === 'marketplace' && !buyerMode && <section className="border-b border-slate-100 p-5 sm:p-6">
         <SectionTitle title={c.listCrop} subtitle={c.listDescription} />
-        <form onSubmit={publishListing} className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.8fr)]">
+          <aside className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-emerald-950">{c.gradedCropList}</h3>
+              <SmallTag tone="green">{farmerBatches.length.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-BD')}</SmallTag>
+            </div>
+            {hasUserRole(user, 'farmer') ? farmerBatches.length ? <ul className="mt-3 space-y-2">
+              {farmerBatches.map((batch) => <li key={batch.id}>
+                <button type="button" aria-pressed={batchId === batch.id} onClick={() => { updateBatch(batch.id); setListingStep(1); }} className={`w-full rounded-xl border p-3 text-left transition ${batchId === batch.id ? 'border-emerald-600 bg-white shadow-sm ring-1 ring-emerald-100' : 'border-emerald-100 bg-white/80 hover:border-emerald-300 hover:bg-white'}`}>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-extrabold text-slate-800">{batch.crop}</span>
+                    <SmallTag tone={gradeTone[batch.grade as CropGrade]}>{lang === 'bn' ? `গ্রেড ${batch.grade}` : `Grade ${batch.grade}`}</SmallTag>
+                  </span>
+                  <span className="mt-1 block text-[10px] font-semibold text-slate-500">{batch.id} · {batch.weightKg.toLocaleString()} kg · {categoryLabel(batch.category, lang)}</span>
+                  <span className="mt-1 block text-[10px] text-slate-400">{new Date(batch.timestamp).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-BD')}</span>
+                </button>
+              </li>)}
+            </ul> : <p className="mt-3 rounded-xl bg-white p-3 text-xs leading-5 text-slate-600">{c.noGradedCrops}</p> : <p className="mt-3 rounded-xl bg-white p-3 text-xs leading-5 text-slate-600">{c.loginPrompt}</p>}
+          </aside>
+
+          <div className="min-w-0 rounded-2xl border border-slate-100 bg-white p-4 sm:p-5">
+            {hasUserRole(user, 'farmer') && listingEditorOpen ? <>
+              {selectedBatch && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+                <div><p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">{c.selectedCrop}</p><p className="mt-1 text-sm font-extrabold text-slate-800">{selectedBatch.crop} · {selectedBatch.id}</p></div>
+                <SmallTag tone={gradeTone[selectedBatch.grade as CropGrade]}>{lang === 'bn' ? `গ্রেড ${selectedBatch.grade}` : `Grade ${selectedBatch.grade}`}</SmallTag>
+              </div>}
+              <form onSubmit={publishListing} className="space-y-4">
+          <div aria-hidden={listingStep !== 1} className={`market-workflow-panel ${listingStep === 1 ? 'market-workflow-panel-active' : ''}`}>
+          <div className="market-workflow-panel-content rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
+          <fieldset disabled={listingStep !== 1} className="contents">
+            <div><p className="text-sm font-extrabold text-emerald-950">{c.workflowStepOne}</p><p className="mt-1 text-xs leading-5 text-slate-600">{c.selectChannelPrompt}</p></div>
+            <fieldset>
+              <legend className="sr-only">{c.chooseChannel}</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className={`flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm font-bold transition ${listingChannel === 'auction' ? 'border-emerald-600 bg-white text-emerald-950 ring-1 ring-emerald-100' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'}`}>
+                  <input type="radio" name="listingChannel" checked={listingChannel === 'auction'} onChange={() => selectListingChannel('auction')} onClick={() => { if (listingChannel === 'auction') selectListingChannel('auction'); }} className="mt-0.5 accent-emerald-700" />
+                  <span>{c.auctionGate}</span>
+                </label>
+                <label className={`flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm font-bold transition ${listingChannel === 'direct' ? 'border-emerald-600 bg-white text-emerald-950 ring-1 ring-emerald-100' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'}`}>
+                  <input type="radio" name="listingChannel" checked={listingChannel === 'direct'} onChange={() => selectListingChannel('direct')} onClick={() => { if (listingChannel === 'direct') selectListingChannel('direct'); }} className="mt-0.5 accent-emerald-700" />
+                  <span>{c.directChannel}</span>
+                </label>
+              </div>
+            </fieldset>
+          </fieldset>
+          </div>
+          </div>
+          <div aria-hidden={listingStep !== 2} className={`market-workflow-panel ${listingStep === 2 ? 'market-workflow-panel-active' : ''}`}>
+          <div className="market-workflow-panel-content space-y-4">
+          <fieldset disabled={listingStep !== 2} className="contents">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
+            <div><p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">{c.workflowStepTwo}</p><p className="mt-1 text-xs font-bold text-emerald-950">{listingChannel === 'auction' ? c.auctionGate : c.directChannel}</p></div>
+            <button type="button" onClick={() => setListingStep(1)} className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-50">{c.changeChannel}</button>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-bold text-slate-600">{c.existingBatch}
               <select value={batchId} onChange={(event) => updateBatch(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500">
@@ -1391,21 +1737,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
             <span className="text-xs font-bold text-slate-600">{c.grade}:</span>
             <SmallTag tone={gradeTone[selectedBatch ? selectedBatch.grade as CropGrade : 'Ungraded']}>{selectedBatch ? `Grade ${selectedBatch.grade}` : c.ungraded}</SmallTag>
           </div>
-          <fieldset>
-            <legend className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-600">{c.chooseChannel}</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm font-bold ${listingChannel === 'auction' ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200'}`}>
-                <input type="radio" name="listingChannel" checked={listingChannel === 'auction'} onChange={() => { setListingChannel('auction'); setDirectVerified(false); }} className="mt-0.5 accent-emerald-700" />
-                <span>{c.auctionGate}</span>
-              </label>
-              <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm font-bold ${listingChannel === 'direct' ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200'}`}>
-                <input type="radio" name="listingChannel" checked={listingChannel === 'direct'} onChange={() => setListingChannel('direct')} className="mt-0.5 accent-emerald-700" />
-                <span>{c.directChannel}</span>
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset>
+          {(listingChannel === 'direct' || selectedBatch || directVerified) && <fieldset>
             <legend className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-600">{c.fulfillmentMode}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-xs font-bold ${fulfillmentMode === 'self-delivery' ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-slate-200 text-slate-600'}`}>
@@ -1417,14 +1749,14 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
                 <span>{c.platformDeliveryOption}</span>
               </label>
             </div>
-          </fieldset>
-          <Card className="grid gap-3 border-emerald-100 bg-emerald-50/60 p-4 sm:grid-cols-4">
+          </fieldset>}
+          {(listingChannel === 'direct' || selectedBatch || directVerified) && <Card className="grid gap-3 border-emerald-100 bg-emerald-50/60 p-4 sm:grid-cols-4">
             <div className="sm:col-span-4"><p className="text-xs font-extrabold text-emerald-950">{c.earningsEstimator}</p><p className="mt-1 text-[10px] text-slate-500">{estimatorWeight} kg × {money(estimatorPrice, lang)}/kg · {fulfillmentMode === 'self-delivery' ? c.selfFeeBadge : c.platformFeeBadge}</p></div>
             <div><p className="text-[10px] font-bold text-slate-500">{c.grossSaleValue}</p><p className="mt-1 text-sm font-extrabold text-slate-800">{money(estimatorGross, lang)}</p></div>
             <div><p className="text-[10px] font-bold text-slate-500">{c.feePercent}</p><p className="mt-1 text-sm font-extrabold text-slate-800">{estimatorPayout.serviceChargePercent}%</p></div>
             <div><p className="text-[10px] font-bold text-slate-500">{c.serviceCharge}</p><p className="mt-1 text-sm font-extrabold text-rose-700">−{money(estimatorPayout.serviceChargeDeducted, lang)}</p></div>
             <div><p className="text-[10px] font-bold text-slate-500">{c.netPayout}</p><p className="mt-1 text-sm font-black text-emerald-800">{money(estimatorPayout.netFarmerPayout, lang)}</p></div>
-          </Card>
+          </Card>}
 
           {listingChannel === 'auction' && <div className="space-y-4 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
             <div className="flex items-start gap-2 text-sm font-extrabold text-emerald-950"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-700" />{c.authTitle}</div>
@@ -1450,7 +1782,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
               {directVerified && <p role="status" className="text-xs font-bold text-emerald-700">{c.verifiedMessage}</p>}
               <button type="button" onClick={verifyDirectAuthentication} className="rounded-xl border border-emerald-700 bg-white px-4 py-2.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-50">{c.authTitle}</button>
             </>}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {(selectedBatch || directVerified) && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <label className="text-xs font-bold text-slate-600">{c.startingBid}<input type="number" min="0.01" step="0.01" value={startingBid} onChange={(event) => setStartingBid(event.target.value)} required className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" /></label>
               <label className="text-xs font-bold text-slate-600">{c.increment}<input type="number" min="0.01" step="0.01" value={minimumIncrement} onChange={(event) => setMinimumIncrement(event.target.value)} required className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" /></label>
               <label className="text-xs font-bold text-slate-600">{c.reserve}<input type="number" min={startingBid} step="0.01" value={reservePrice} onChange={(event) => setReservePrice(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" /></label>
@@ -1459,7 +1791,7 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
                   <option value={2 * 60 * 1000}>{c.twoMinutes}</option><option value={6 * 60 * 60 * 1000}>{c.sixHours}</option><option value={12 * 60 * 60 * 1000}>{c.twelveHours}</option><option value={24 * 60 * 60 * 1000}>{c.oneDay}</option>
                 </select>
               </label>
-            </div>
+            </div>}
           </div>}
 
           {listingChannel === 'direct' && <div className="grid gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-3">
@@ -1475,21 +1807,41 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
           </div>}
 
           {(error || loadError) && <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error || loadError}</p>}
-          <button type="submit" disabled={Boolean(loadError)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" disabled={Boolean(loadError) || (listingChannel === 'auction' && !selectedBatch && !directVerified)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50">
             {listingChannel === 'auction' ? <ShieldCheck size={17} /> : <PackageCheck size={17} />}{listingChannel === 'auction' ? c.publishAuction : c.publishDirect}
           </button>
+          </fieldset>
+          </div>
+          </div>
         </form>
-      </section> : <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div><h3 className="font-extrabold text-slate-900">{c.listCrop}</h3><p className="mt-1 text-sm text-slate-500">{c.loginPrompt}</p></div>
-        <button type="button" onClick={onOpenAuth} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-900">{c.login}</button>
-      </div>}
+            </> : <div className="flex min-h-64 flex-col items-center justify-center rounded-xl bg-slate-50 px-5 py-8 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-100 text-emerald-800"><Sprout size={24} /></span>
+          <p className="mt-4 max-w-xl text-sm leading-6 text-slate-600">{c.gradedIntro}</p>
+          {!hasUserRole(user, 'farmer') && <p className="mt-2 text-xs text-slate-500">{c.loginPrompt}</p>}
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={onOpenQuality} className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-emerald-900"><Sprout size={15} />{c.addGradedCrop}</button>
+            {hasUserRole(user, 'farmer') ? <button type="button" onClick={() => { setBatchId(''); setListingStep(1); setListingEditorOpen(true); }} className="rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-50">{c.manualListing}</button> : <button type="button" onClick={requestFarmerAuth} className="rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-50">{c.login}</button>}
+          </div>
+            </div>}
+          </div>
+        </div>
+        {isMarketplaceAdmin && <form onSubmit={saveStandardShippingFee} className="mt-5 grid gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <label className="text-xs font-bold text-emerald-950">{c.adminShippingFee}
+            <input type="number" min="0" step="0.01" value={shippingFeeInput} onChange={(event) => setShippingFeeInput(event.target.value)} required className="mt-1.5 w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-600" />
+            <span className="mt-1 block text-[10px] font-medium leading-4 text-slate-500">{c.adminShippingFeeHelp}</span>
+          </label>
+          <button type="submit" className="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-900">{c.saveShippingFee}</button>
+          {error && <p role="alert" className="sm:col-span-2 rounded-lg bg-rose-50 p-2 text-xs font-semibold text-rose-700">{error}</p>}
+        </form>}
+      </section>}
 
       <div className="space-y-5 p-5 sm:p-6">
-        {(error || loadError) && user?.role !== 'farmer' && <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error || loadError}</p>}
+        {(error || loadError) && !hasUserRole(user, 'farmer') && <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error || loadError}</p>}
         {channelView === 'auction' ? <section>
           <SectionTitle eyebrow="CHANNEL A" title={c.liveBoard} subtitle={c.auctionGate} />
           {auctionLots.length ? <div className="grid gap-4 lg:grid-cols-2">{auctionLots.map((lot) => {
             const highest = bestBidAmount(lot);
+            const highestBid = [...(lot.auction?.bids || [])].sort((a, b) => b.amount - a.amount || Date.parse(a.createdAt) - Date.parse(b.createdAt))[0];
             const lotMode = lot.fulfillmentMode || 'platform-managed';
             const highestPayout = calculatePayout(highest * lot.weightKg, lotMode);
             const minimum = highest + (lot.auction?.minimumIncrement || 0);
@@ -1498,6 +1850,11 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
             const canAccept = Boolean(lot.auction?.bids.length) && (lot.auction?.reservePrice === undefined || highest >= lot.auction.reservePrice);
             const draftBid = Number(bidDrafts[lot.id]);
             const draftPayout = calculatePayout(draftBid * lot.weightKg, lotMode);
+            const draftBuyerTotal = draftBid * lot.weightKg + draftPayout.serviceChargeDeducted + data.standardShippingFee;
+            const highestBuyerTotal = highest * lot.weightKg + highestPayout.serviceChargeDeducted + data.standardShippingFee;
+            const revealedContact = highestBid && revealedBuyerContacts[lot.id]?.bidderId === highestBid.bidderId
+              ? revealedBuyerContacts[lot.id].contact
+              : undefined;
             return <Card key={lot.id} className="p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-extrabold text-slate-900">{lot.crop}</h3><SmallTag tone={gradeTone[lot.grade]}>{lot.grade === 'Ungraded' ? c.ungraded : `Grade ${lot.grade}`}</SmallTag></div><p className="mt-1 text-xs text-slate-500">{categoryLabel(lot.category, lang)} · {lot.weightKg.toLocaleString()} kg · {lot.farmLocation}</p><p className="mt-1 text-[11px] text-slate-400">{c.seller}: {lot.farmerName}</p></div>
@@ -1508,12 +1865,21 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
                 <div><p className="text-[10px] font-bold text-slate-500">{c.closes}</p><p className={`mt-1 inline-flex items-center gap-1 text-sm font-extrabold ${seconds < 60 ? 'text-rose-700' : 'text-slate-800'}`}><Clock3 size={14} />{lot.status === 'sold' ? c.sold : formatCountdown(seconds, lang)}</p></div>
                 <p className="text-[11px] text-slate-500">{c.base}: {money(lot.auction?.startingBid || 0, lang)}/kg</p>
                 <p className="text-right text-[11px] font-bold text-slate-500">{lot.auction?.bids.length || 0} {c.bidCount}</p>
-                <div className="col-span-2 grid grid-cols-3 gap-2 border-t border-slate-200 pt-2 text-[10px]">
+                <div className="col-span-2 grid grid-cols-2 gap-2 border-t border-slate-200 pt-2 text-[10px] sm:grid-cols-5">
                   <p><span className="block text-slate-500">{c.grossSaleValue}</span><strong>{money(highest * lot.weightKg, lang)}</strong></p>
-                  <p><span className="block text-slate-500">{c.serviceCharge}</span><strong>{money(highestPayout.serviceChargeDeducted, lang)}</strong></p>
+                  <p><span className="block text-slate-500">{c.buyerServiceCharge}</span><strong>{money(highestPayout.serviceChargeDeducted, lang)}</strong></p>
+                  <p><span className="block text-slate-500">{c.shippingFee}</span><strong>{money(data.standardShippingFee, lang)}</strong></p>
+                  <p><span className="block text-slate-500">{c.buyerPayable}</span><strong className="text-emerald-800">{money(highestBuyerTotal, lang)}</strong></p>
                   <p><span className="block text-slate-500">{c.currentNetPayout}</span><strong className="text-emerald-800">{money(highestPayout.netFarmerPayout, lang)}</strong></p>
                 </div>
               </div>
+              {highestBid && <div className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-800">{c.highestBidder}</p><p className="mt-1 text-xs font-bold text-slate-800">{highestBid.bidderName}{highestBid.bidderLocation ? ` · ${highestBid.bidderLocation}` : ''}</p></div>
+                  {isOwn && <button type="button" onClick={() => revealBuyerContact(lot.id, highestBid.bidderId)} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-2.5 py-2 text-[10px] font-extrabold text-emerald-800 hover:bg-emerald-50"><Phone size={13} />{c.buyerContactInfo}</button>}
+                </div>
+                {isOwn && revealedContact !== undefined && <p className="mt-2 break-all rounded-lg bg-white px-2.5 py-2 text-xs font-semibold text-slate-700">{revealedContact || c.buyerContactUnavailable}</p>}
+              </div>}
               <details className="mt-3 rounded-xl border border-slate-100 px-3 py-2">
                 <summary className="cursor-pointer text-xs font-bold text-slate-700">{c.bidHistory}</summary>
                 {lot.auction?.bids.length ? <ol className="mt-2 space-y-2">{[...lot.auction.bids].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).map((bid) => {
@@ -1521,10 +1887,12 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
                   return <li key={bid.id} className="flex flex-wrap justify-between gap-2 text-xs"><span className="text-slate-600">{bid.bidderName} · {new Date(bid.createdAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-BD')}</span><strong>{money(bid.amount, lang)}/kg</strong><span className="w-full text-[10px] text-slate-500">{c.grossSaleValue}: {money(bid.amount * lot.weightKg, lang)} · {c.serviceCharge}: {money(payout.serviceChargeDeducted, lang)} · {c.netPayout}: {money(payout.netFarmerPayout, lang)}</span></li>;
                 })}</ol> : <p className="mt-2 text-xs text-slate-500">{c.noBids}</p>}
               </details>
-              {lot.status === 'active' && !isOwn && <form onSubmit={(event) => placeBid(event, lot)} className="mt-3 flex flex-col gap-2 sm:flex-row">
-                {user ? <><label className="min-w-0 flex-1 text-[10px] font-bold text-slate-500">{c.minBid}: {money(minimum, lang)}/kg<input name="bidAmount" type="number" min={minimum} step="0.01" value={bidDrafts[lot.id] || ''} onChange={(event) => setBidDrafts((old) => ({ ...old, [lot.id]: event.target.value }))} required className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800" /></label><button type="submit" className="self-end rounded-lg bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-900">{c.placeBid}</button></> : <button type="button" onClick={onOpenAuth} className="w-full rounded-lg border border-emerald-200 px-3 py-2.5 text-xs font-extrabold text-emerald-800">{c.loginToBid}</button>}
-              </form>}
-              {user && !isOwn && Number.isFinite(draftBid) && draftBid > 0 && <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-[10px] text-slate-600">{c.grossSaleValue}: {money(draftBid * lot.weightKg, lang)} · {c.serviceCharge}: {money(draftPayout.serviceChargeDeducted, lang)} · {c.netPayout}: <strong className="text-emerald-800">{money(draftPayout.netFarmerPayout, lang)}</strong></p>}
+              {lot.status === 'active' && !isOwn && (hasMarketAccess
+                ? <form onSubmit={(event) => placeBid(event, lot)} className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <label className="min-w-0 flex-1 text-[10px] font-bold text-slate-500">{c.minBid}: {money(minimum, lang)}/kg<input name="bidAmount" type="number" min={minimum} step="0.01" value={bidDrafts[lot.id] || ''} onChange={(event) => setBidDrafts((old) => ({ ...old, [lot.id]: event.target.value }))} required className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800" /></label><button type="submit" className="self-end rounded-lg bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-900">{c.placeBid}</button>
+                </form>
+                : <button type="button" onClick={requestMarketplaceAuth} className="mt-3 w-full rounded-lg border border-emerald-200 px-3 py-2.5 text-xs font-extrabold text-emerald-800">{c.loginToBid}</button>)}
+              {hasMarketAccess && user && !isOwn && Number.isFinite(draftBid) && draftBid > 0 && <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-[10px] leading-5 text-slate-600">{c.grossSaleValue}: {money(draftBid * lot.weightKg, lang)} · {c.buyerServiceCharge}: {money(draftPayout.serviceChargeDeducted, lang)} · {c.shippingFee}: {money(data.standardShippingFee, lang)} · {c.buyerPayable}: <strong className="text-emerald-800">{money(draftBuyerTotal, lang)}</strong></p>}
               {isOwn && lot.status === 'active' && <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => acceptHighestBid(lot)} disabled={!canAccept} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40">{c.accept}</button>
                 {lotMode === 'platform-managed' && <button type="button" onClick={() => switchLotToSelfDelivery(lot)} className="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-50">{c.switchSelfDelivery}</button>}
@@ -1533,31 +1901,83 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
               {isOwn && lot.status === 'expired' && <div className="mt-3 rounded-xl border border-amber-100 bg-amber-50 p-3"><p className="text-xs font-semibold text-amber-900">{c.expired}</p><button type="button" onClick={() => moveToDirect(lot)} className="mt-2 rounded-lg bg-emerald-800 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-900">{c.moveDirect}</button></div>}
               {lot.status === 'sold' && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs font-extrabold text-emerald-800">{c.sold} · {c.receipt} generated</p>}
             </Card>;
-          })}</div> : <EmptyState icon={<Timer size={28} />} title={c.liveBoard} description={c.noAuctions} />}
+          })}</div> : buyerMode ? null : <EmptyState icon={<Timer size={28} />} title={c.liveBoard} description={c.noAuctions} />}
         </section> : channelView === 'direct' ? <section>
           <SectionTitle eyebrow="CHANNEL B" title={c.storefront} subtitle={c.directChannel} />
           <Card className="mb-5 overflow-hidden">
             <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-extrabold text-slate-900">{c.marketBoard}</h3><p className="mt-1 text-xs text-slate-500">{c.adjusted}</p></div><label className="text-xs font-bold text-slate-600">{c.referenceGrade}<select value={referenceGrade} onChange={(event) => setReferenceGrade(event.target.value as CropGrade)} className="ml-2 rounded-lg border border-slate-200 bg-white px-2 py-2"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></label></div>
             <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="bg-white text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">{c.crop}</th><th className="px-4 py-3">{c.category}</th><th className="px-4 py-3">{c.localPrice}</th><th className="px-4 py-3">{c.averagePrice}</th></tr></thead><tbody className="divide-y divide-slate-100">{marketReferences.map((reference) => <tr key={reference.crop}><td className="px-4 py-3 font-bold text-slate-800">{reference.crop}</td><td className="px-4 py-3 text-xs text-slate-500">{categoryLabel(reference.category, lang)}</td><td className="px-4 py-3">{money(reference.local * gradePriceMultiplier(referenceGrade), lang)}/kg</td><td className="px-4 py-3 font-extrabold text-emerald-800">{money(reference.average * gradePriceMultiplier(referenceGrade), lang)}/kg</td></tr>)}</tbody></table></div>
           </Card>
-          {directLots.length ? <div className="grid gap-4 lg:grid-cols-2">{directLots.map((lot) => <Card key={lot.id} className="p-4 sm:p-5">
+          {directLots.length ? <div className="grid gap-4 lg:grid-cols-2">{directLots.map((lot) => {
+            const purchaseQuantity = Number(purchaseQuantities[lot.id]);
+            const hasValidPurchaseQuantity = Number.isFinite(purchaseQuantity) && purchaseQuantity > 0 && purchaseQuantity <= (lot.direct?.remainingKg || 0);
+            const buyerProductAmount = hasValidPurchaseQuantity ? purchaseQuantity * (lot.direct?.pricePerKg || 0) : 0;
+            const buyerPayout = calculatePayout(buyerProductAmount, lot.fulfillmentMode || 'platform-managed');
+            const buyerPayableTotal = buyerProductAmount + buyerPayout.serviceChargeDeducted + data.standardShippingFee;
+            return <Card key={lot.id} className="p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-extrabold text-slate-900">{lot.crop}</h3><SmallTag tone={gradeTone[lot.grade]}>{lot.grade === 'Ungraded' ? c.ungraded : `Grade ${lot.grade}`}</SmallTag></div><p className="mt-1 text-xs text-slate-500">{categoryLabel(lot.category, lang)} · {lot.farmLocation}</p></div><div className="flex flex-col items-end gap-2"><SmallTag tone={lot.fulfillmentMode === 'self-delivery' ? 'green' : 'amber'}>{lot.fulfillmentMode === 'self-delivery' ? c.selfFeeBadge : c.platformFeeBadge}</SmallTag>{lot.authentication && <AuthenticationBadge lot={lot} lang={lang} />}</div></div>
             <div className="mt-4 rounded-xl bg-emerald-50 p-3">
               <div className="flex items-end justify-between"><div><p className="text-[10px] font-bold text-emerald-800">{c.directPrice}</p><p className="mt-1 text-2xl font-black text-emerald-900">{money(lot.direct?.pricePerKg || 0, lang)}<span className="text-xs">/kg</span></p></div><div className="text-right"><p className="text-xs font-bold text-slate-600">{c.remaining}</p><p className="mt-1 font-extrabold text-slate-900">{lot.direct?.remainingKg.toLocaleString()} kg</p></div></div>
               <div className="mt-3 grid grid-cols-3 gap-2 border-t border-emerald-100 pt-2 text-[10px]"><p><span className="block text-slate-500">{c.grossSaleValue}</span><strong>{money((lot.direct?.remainingKg || 0) * (lot.direct?.pricePerKg || 0), lang)}</strong></p><p><span className="block text-slate-500">{c.serviceCharge}</span><strong>{money(calculatePayout((lot.direct?.remainingKg || 0) * (lot.direct?.pricePerKg || 0), lot.fulfillmentMode || 'platform-managed').serviceChargeDeducted, lang)}</strong></p><p><span className="block text-slate-500">{c.netPayout}</span><strong className="text-emerald-800">{money(calculatePayout((lot.direct?.remainingKg || 0) * (lot.direct?.pricePerKg || 0), lot.fulfillmentMode || 'platform-managed').netFarmerPayout, lang)}</strong></p></div>
             </div>
             <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-500"><span>{c.seller}: {lot.farmerName}</span><span className="inline-flex items-center gap-1"><MapPin size={12} />{lot.farmLocation}</span><span className="inline-flex items-center gap-1"><Truck size={12} />{lot.direct?.fulfillment === 'Farmer Personal Self-Delivery' ? c.selfFeeBadge : lot.direct?.fulfillment === 'Farm-Gate Pickup' ? c.pickup : c.hubDrop}</span></div>
-            {lot.status === 'available' && user?.id === lot.farmerId ? <div className="mt-4"><p className="text-xs font-bold text-slate-500">{c.ownLot}</p>{lot.fulfillmentMode !== 'self-delivery' && <button type="button" onClick={() => switchLotToSelfDelivery(lot)} className="mt-2 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-50">{c.switchSelfDelivery}</button>}</div> : lot.status === 'available' ? <form onSubmit={(event) => buyDirect(event, lot)} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-              <label className="flex-1 text-[10px] font-bold text-slate-500">{c.buyQuantity}<input type="number" min="0.01" max={lot.direct?.remainingKg} step="0.01" value={purchaseQuantities[lot.id] || ''} onChange={(event) => setPurchaseQuantities((old) => ({ ...old, [lot.id]: event.target.value }))} required className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800" /></label>
-              {user ? <button type="submit" className="rounded-lg bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-900">{c.buyNow}</button> : <button type="button" onClick={onOpenAuth} className="rounded-lg border border-emerald-200 px-3 py-2.5 text-xs font-extrabold text-emerald-800">{c.loginToBuy}</button>}
-            </form> : <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-500">{c.soldOut}</p>}
-          </Card>)}</div> : <EmptyState icon={<PackageCheck size={28} />} title={c.storefront} description={c.noDirect} />}
-        </section> : <section>
+            {lot.status === 'available' && user?.id === lot.farmerId ? <div className="mt-4"><p className="text-xs font-bold text-slate-500">{c.ownLot}</p>{lot.fulfillmentMode !== 'self-delivery' && <button type="button" onClick={() => switchLotToSelfDelivery(lot)} className="mt-2 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-50">{c.switchSelfDelivery}</button>}</div> : lot.status === 'available' ? <>
+            {hasMarketAccess
+              ? <form onSubmit={(event) => buyDirect(event, lot)} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+                <label className="flex-1 text-[10px] font-bold text-slate-500">{c.buyQuantity}<input type="number" min="0.01" max={lot.direct?.remainingKg} step="0.01" value={purchaseQuantities[lot.id] || ''} onChange={(event) => setPurchaseQuantities((old) => ({ ...old, [lot.id]: event.target.value }))} required className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800" /></label>
+                <button type="submit" className="rounded-lg bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-900">{c.buyNow}</button>
+              </form>
+              : <button type="button" onClick={requestMarketplaceAuth} className="mt-4 w-full rounded-lg border border-emerald-200 px-3 py-2.5 text-xs font-extrabold text-emerald-800">{c.loginToBuy}</button>}
+            {hasMarketAccess && hasValidPurchaseQuantity && <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 text-[10px] sm:grid-cols-4">
+              <p><span className="block text-slate-500">{c.grossSaleValue}</span><strong>{money(buyerProductAmount, lang)}</strong></p>
+              <p><span className="block text-slate-500">{c.buyerServiceCharge}</span><strong>{money(buyerPayout.serviceChargeDeducted, lang)}</strong></p>
+              <p><span className="block text-slate-500">{c.shippingFee} · {c.shippingPayer}</span><strong>{money(data.standardShippingFee, lang)}</strong></p>
+              <p><span className="block text-slate-500">{c.buyerPayable}</span><strong className="text-emerald-800">{money(buyerPayableTotal, lang)}</strong></p>
+            </div>}
+            </> : <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-500">{c.soldOut}</p>}
+          </Card>;
+          })}</div> : buyerMode ? null : <EmptyState icon={<PackageCheck size={28} />} title={c.storefront} description={c.noDirect} />}
+        </section> : channelView === 'tracking' ? <section>
           <SectionTitle eyebrow="ORDERS & SHIPMENTS" title={c.trackingTitle} subtitle={c.trackingTab} />
-          {trackerOrders.length ? <div className="space-y-4">{trackerOrders.map(renderTracker)}</div> : <EmptyState icon={<Truck size={28} />} title={c.trackingTitle} description={c.noTrackers} />}
-        </section>}
+          <div className="mb-4 grid gap-2 sm:grid-cols-2" role="tablist" aria-label={c.trackingTab}>
+            <button id="market-tracking-auction-tab" type="button" role="tab" aria-controls="market-tracking-auction-panel" aria-selected={trackingChannel === 'auction'} onClick={() => setTrackingChannel('auction')} className={`rounded-xl px-4 py-3 text-xs font-extrabold transition ${trackingChannel === 'auction' ? 'bg-emerald-800 text-white' : 'border border-emerald-100 bg-white text-slate-600 hover:bg-emerald-50'}`}>{c.auctionTracking}</button>
+            <button id="market-tracking-direct-tab" type="button" role="tab" aria-controls="market-tracking-direct-panel" aria-selected={trackingChannel === 'direct'} onClick={() => setTrackingChannel('direct')} className={`rounded-xl px-4 py-3 text-xs font-extrabold transition ${trackingChannel === 'direct' ? 'bg-emerald-800 text-white' : 'border border-emerald-100 bg-white text-slate-600 hover:bg-emerald-50'}`}>{c.directTracking}</button>
+          </div>
+          <div id={trackingChannel === 'auction' ? 'market-tracking-auction-panel' : 'market-tracking-direct-panel'} role="tabpanel" aria-labelledby={trackingChannel === 'auction' ? 'market-tracking-auction-tab' : 'market-tracking-direct-tab'}>
+            {visibleTrackerOrders.length ? <div className="space-y-4">{visibleTrackerOrders.map(renderTracker)}</div> : <EmptyState icon={<Truck size={28} />} title={trackingChannel === 'auction' ? c.auctionTracking : c.directTracking} description={c.noTrackers} />}
+          </div>
+        </section> : channelView === 'transactions' ? <section>
+          <SectionTitle eyebrow="COMPLETED ORDERS" title={c.transactionHistory} subtitle={c.transactionHistoryHelp} />
+          <div className="mb-4 grid gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-xs font-bold text-slate-600">{c.filterChannel}
+              <select value={transactionChannelFilter} onChange={(event) => setTransactionChannelFilter(event.target.value as 'all' | SaleChannel)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+                <option value="all">{c.allChannels}</option><option value="auction">{c.auction}</option><option value="direct">{c.direct}</option>
+              </select>
+            </label>
+            <label className="text-xs font-bold text-slate-600">{c.filterStatus}
+              <select value={transactionStatusFilter} onChange={(event) => setTransactionStatusFilter(event.target.value as 'all' | 'not-integrated')} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+                <option value="all">{c.allStatuses}</option><option value="not-integrated">{c.paymentNotRecorded}</option>
+              </select>
+            </label>
+            <label className="text-xs font-bold text-slate-600">{c.filterFrom}<input type="date" value={transactionFrom} onChange={(event) => setTransactionFrom(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5" /></label>
+            <label className="text-xs font-bold text-slate-600">{c.filterTo}<input type="date" value={transactionTo} onChange={(event) => setTransactionTo(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5" /></label>
+          </div>
+          {filteredTransactions.length ? <div className="space-y-3">{filteredTransactions.map((transaction) => <Card key={transaction.id} className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h3 className="text-base font-extrabold text-slate-900">{transaction.crop}</h3><p className="mt-1 text-xs text-slate-500">{transaction.channel === 'auction' ? c.auction : c.direct} · {formatDateTime(transaction.completedAt, lang)}</p></div>
+              <button type="button" onClick={() => setSelectedTransaction(transaction)} className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-50">{c.openReceipt}</button>
+            </div>
+            <div className="mt-4 grid gap-2 border-t border-slate-100 pt-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              <p><strong>{c.transactionId}:</strong> {transaction.id}</p><p><strong>{c.orderId}:</strong> {transaction.orderId}</p>
+              <p><strong>{c.buyerLabel}:</strong> {transaction.buyerName}</p><p><strong>{c.seller}:</strong> {transaction.sellerName}</p>
+              <p>{c.grossSaleValue}: {money(transaction.productAmount, lang)}</p><p>{c.buyerServiceCharge}: {money(transaction.platformServiceCharge, lang)}</p>
+              <p>{c.shippingFee} ({c.shippingPayer}): {money(transaction.shippingFee, lang)}</p><p><strong>{c.buyerPayable}: {money(transaction.totalPayable, lang)}</strong></p>
+              <p><strong>{c.paymentMethod}:</strong> {c.paymentNotRecorded}</p><p><strong>{c.paymentStatus}:</strong> {c.paymentNotRecorded}</p>
+            </div>
+          </Card>)}</div> : <EmptyState icon={<PackageCheck size={28} />} title={c.transactionHistory} description={c.noTransactions} />}
+        </section> : null}
 
-        {user?.role === 'farmer' && <section>
+        {hasUserRole(user, 'farmer') && <section>
           <SectionTitle eyebrow="FARMER DASHBOARD" title={c.dashboard} />
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <Card className="p-4"><p className="text-xs font-bold text-slate-500">{c.activeAuctions}</p><p className="mt-2 text-2xl font-black text-slate-900">{myActiveAuctionCount}</p></Card>
@@ -1570,14 +1990,14 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
           <div className="mt-4 space-y-2">{ownLots.length ? ownLots.map((lot) => <div key={lot.id} className="flex flex-col gap-2 rounded-xl border border-slate-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-extrabold text-slate-800">{lot.crop} · {lot.channel === 'auction' ? c.auction : c.direct}</p><p className="mt-1 text-[11px] text-slate-500">{lot.weightKg} kg · {lot.status === 'active' ? c.active : lot.status === 'sold' ? c.sold : lot.status === 'sold-out' ? c.soldOut : lot.status === 'expired' ? c.expired : c.available}</p></div><p className="text-xs font-bold text-emerald-800">{lot.channel === 'auction' ? `${c.currentBid}: ${money(bestBidAmount(lot), lang)}/kg` : `${c.remaining}: ${lot.direct?.remainingKg || 0} kg`}</p></div>) : <p className="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500">{c.noAuctions}</p>}</div>
         </section>}
 
-        {user && <section>
+        {user && !buyerMode && <section>
           <SectionTitle title={c.receipt} />
           {myOrders.length ? <div className="space-y-2">{myOrders.map((order) => {
             const payout = getOrderPayout(order);
             const mode = order.fulfillmentMode || 'legacy';
             return <details key={order.id} className="rounded-xl border border-slate-100 bg-white p-3">
               <summary className="cursor-pointer list-none"><div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><span className="font-extrabold text-slate-800">{order.channel === 'auction' ? c.receipt : c.orderReceipt} · {order.id}</span><div className="flex flex-wrap items-center gap-2"><SmallTag tone={mode === 'self-delivery' ? 'green' : mode === 'platform-managed' ? 'amber' : 'slate'}>{mode === 'self-delivery' ? c.selfFeeBadge : mode === 'platform-managed' ? c.platformFeeBadge : c.legacyFeeBadge}</SmallTag><span className="text-xs font-bold text-emerald-800">{money(order.total, lang)}</span></div></div></summary>
-              <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600 sm:grid-cols-2"><p>{c.seller}: {order.sellerName}</p><p>{c.buyerLabel}: {order.buyerName}</p><p>{order.quantityKg} kg × {money(order.unitPrice, lang)}/kg</p><p>{c.fulfillment}: {order.fulfillment === 'Farmer Personal Self-Delivery' ? c.selfFeeBadge : order.fulfillment === 'Farm-Gate Pickup' ? c.pickup : c.hubDrop}</p><p>{c.date}: {new Date(order.createdAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-BD')}</p><p><strong>{c.grossSaleValue}: {money(order.total, lang)}</strong></p><p>{c.serviceCharge} ({payout.serviceChargePercent}%): {money(payout.serviceChargeDeducted, lang)}</p><p><strong>{c.netPayout}: {money(payout.netFarmerPayout, lang)}</strong></p></div>
+              <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600 sm:grid-cols-2"><p>{c.seller}: {order.sellerName}</p><p>{c.buyerLabel}: {order.buyerName}</p><p>{order.quantityKg} kg × {money(order.unitPrice, lang)}/kg</p><p>{c.fulfillment}: {order.fulfillment === 'Farmer Personal Self-Delivery' ? c.selfFeeBadge : order.fulfillment === 'Farm-Gate Pickup' ? c.pickup : c.hubDrop}</p><p>{c.date}: {new Date(order.createdAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-BD')}</p><p><strong>{c.grossSaleValue}: {money(order.total, lang)}</strong></p><p>{c.serviceCharge} ({payout.serviceChargePercent}%): {money(payout.serviceChargeDeducted, lang)}</p><p>{c.shippingFee} ({c.shippingPayer}): {order.shippingFee === undefined ? c.notAvailable : money(order.shippingFee, lang)}</p><p><strong>{c.buyerPayable}: {order.buyerPayableTotal === undefined ? c.notAvailable : money(order.buyerPayableTotal, lang)}</strong></p><p><strong>{c.netPayout}: {money(payout.netFarmerPayout, lang)}</strong></p></div>
             </details>;
           })}</div> : <EmptyState icon={<PackageCheck size={25} />} title={c.receipt} description={c.noOrders} />}
         </section>}
@@ -1599,7 +2019,9 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
           <p><span className="block text-[10px] font-bold text-slate-500">{c.grossSaleValue}</span><strong className="text-emerald-800">{money(pendingDirectOrder.total, lang)}</strong></p>
           <p><span className="block text-[10px] font-bold text-slate-500">{c.fulfillmentMode}</span><strong>{pendingDirectOrder.fulfillmentMode === 'self-delivery' ? c.selfFeeBadge : c.platformFeeBadge}</strong></p>
           <p><span className="block text-[10px] font-bold text-slate-500">{c.fulfillment}</span><strong>{pendingDirectOrder.fulfillment === 'Farmer Personal Self-Delivery' ? c.selfFeeBadge : pendingDirectOrder.fulfillment === 'Farm-Gate Pickup' ? c.pickup : c.hubDrop}</strong></p>
-          <p><span className="block text-[10px] font-bold text-slate-500">{c.serviceCharge}</span><strong className="text-rose-700">−{money(pendingPayout?.serviceChargeDeducted || 0, lang)}</strong></p>
+          <p><span className="block text-[10px] font-bold text-slate-500">{c.buyerServiceCharge}</span><strong>{money(pendingPayout?.serviceChargeDeducted || 0, lang)}</strong></p>
+          <p><span className="block text-[10px] font-bold text-slate-500">{c.shippingFee} · {c.shippingPayer}</span><strong>{money(pendingDirectOrder.shippingFee, lang)}</strong></p>
+          <p className="sm:col-span-2"><span className="block text-[10px] font-bold text-slate-500">{c.buyerPayable}</span><strong className="text-lg text-emerald-800">{money(pendingBuyerTotal, lang)}</strong></p>
           <p><span className="block text-[10px] font-bold text-slate-500">{c.netPayout}</span><strong className="text-emerald-800">{money(pendingPayout?.netFarmerPayout || 0, lang)}</strong></p>
         </div>
         <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-center">
@@ -1621,6 +2043,38 @@ export default function CropMarketplace({ lang, user, onOpenAuth, onToast }: {
         </div>
         <div className="shrink-0 border-t border-slate-100 p-5 sm:p-7">
           {pendingDirectOrder.step === 1 ? <button type="button" onClick={() => setPendingDirectOrder((current) => current ? { ...current, step: 2 } : current)} className="w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-extrabold text-white hover:bg-emerald-900">{c.continueVerification}</button> : <button type="button" onClick={confirmDirectOrder} disabled={!termsConfirmed || !pinMatches} className="w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-extrabold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40">{c.confirmPlaceOrder}</button>}
+        </div>
+      </>}
+    </Modal>
+    <Modal open={!!selectedTransaction} onClose={() => setSelectedTransaction(null)} ariaLabelledBy="market-receipt-title" size="max-w-2xl" overlayClassName="bg-slate-950/60">
+      {selectedTransaction && <>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 p-5 sm:p-7">
+          <div><h2 id="market-receipt-title" className="text-xl font-black text-slate-900">{c.receiptTitle}</h2><p className="mt-1 text-sm text-slate-500">{selectedTransaction.crop} · {selectedTransaction.channel === 'auction' ? c.auction : c.direct}</p></div>
+          <button type="button" onClick={() => setSelectedTransaction(null)} aria-label={c.cancel} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">{c.cancel}</button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-7">
+          <div className="market-receipt-print rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
+            <h3 className="text-lg font-black text-emerald-950">{c.receiptTitle}</h3>
+            <p className="mt-1 text-xs text-slate-500">{selectedTransaction.channel === 'auction' ? c.auction : c.direct} · {formatDateTime(selectedTransaction.completedAt, lang)}</p>
+            <div className="mt-5 grid gap-2 rounded-xl bg-slate-50 p-4 text-xs sm:grid-cols-2">
+              <p><strong>{c.transactionId}:</strong> {selectedTransaction.id}</p><p><strong>{c.orderId}:</strong> {selectedTransaction.orderId}</p>
+              <p><strong>{c.crop}:</strong> {selectedTransaction.crop}</p><p><strong>{c.buyerLabel}:</strong> {selectedTransaction.buyerName}</p>
+              <p><strong>{c.seller}:</strong> {selectedTransaction.sellerName}</p><p><strong>{c.transactionDate}:</strong> {formatDateTime(selectedTransaction.completedAt, lang)}</p>
+            </div>
+            <div className="mt-5 overflow-hidden rounded-xl border border-slate-200">
+              <div className="flex justify-between gap-4 border-b border-slate-100 p-3 text-xs"><span>{c.grossSaleValue}</span><strong>{money(selectedTransaction.productAmount, lang)}</strong></div>
+              <div className="flex justify-between gap-4 border-b border-slate-100 p-3 text-xs"><span>{c.buyerServiceCharge}</span><strong>{money(selectedTransaction.platformServiceCharge, lang)}</strong></div>
+              <div className="flex justify-between gap-4 border-b border-slate-100 p-3 text-xs"><span>{c.shippingFee} ({c.shippingPayer})</span><strong>{money(selectedTransaction.shippingFee, lang)}</strong></div>
+              <div className="flex justify-between gap-4 bg-emerald-50 p-3 text-sm font-black text-emerald-950"><span>{c.buyerPayable}</span><strong>{money(selectedTransaction.totalPayable, lang)}</strong></div>
+            </div>
+            <div className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
+              <p><strong>{c.paymentMethod}:</strong> {c.paymentNotRecorded}</p><p><strong>{c.paymentStatus}:</strong> {c.paymentNotRecorded}</p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs leading-5 text-slate-500">{c.receiptInstructions}</p>
+        </div>
+        <div className="shrink-0 border-t border-slate-100 p-5 sm:p-7">
+          <button type="button" onClick={printTransactionReceipt} className="w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-extrabold text-white hover:bg-emerald-900">{c.printSavePdf}</button>
         </div>
       </>}
     </Modal>

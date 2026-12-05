@@ -10,18 +10,17 @@ interface CropEarning {
   profit: number;
   growth: number;
   traditional: number;
-  color: string;
   image: string;
 }
 
 const IMAGE_BASE_URL = `${import.meta.env.BASE_URL}images/`;
 
 const CROPS: CropEarning[] = [
-  { id: 'boro', nameBn: 'বোরো ধান', nameEn: 'Boro rice', axisLines: ['বোরো ধান'], profit: 5500, growth: 26, traditional: 23500, color: '#059669', image: `${IMAGE_BASE_URL}crop-card-boro.jpg` },
-  { id: 'potato', nameBn: 'আলু', nameEn: 'Potato', axisLines: ['আলু'], profit: 4650, growth: 31, traditional: 17000, color: '#0f766e', image: `${IMAGE_BASE_URL}crop-card-potato.jpg` },
-  { id: 'vegetables', nameBn: 'টমেটো ও সবজি', nameEn: 'Tomato & vegetables', axisLines: ['টমেটো ও', 'সবজি'], profit: 3900, growth: 29, traditional: 13000, color: '#65a30d', image: `${IMAGE_BASE_URL}crop-card-vegetables.jpg` },
-  { id: 'maize', nameBn: 'ভুট্টা', nameEn: 'Maize', axisLines: ['ভুট্টা'], profit: 2700, growth: 20, traditional: 15000, color: '#10b981', image: `${IMAGE_BASE_URL}crop-card-maize.jpg` },
-  { id: 'mustard', nameBn: 'সরিষা', nameEn: 'Mustard', axisLines: ['সরিষা'], profit: 1700, growth: 14, traditional: 9500, color: '#047857', image: `${IMAGE_BASE_URL}crop-card-mustard.jpg` },
+  { id: 'boro', nameBn: 'বোরো ধান', nameEn: 'Boro rice', axisLines: ['বোরো ধান'], profit: 5500, growth: 26, traditional: 23500, image: `${IMAGE_BASE_URL}crop-card-boro.jpg` },
+  { id: 'potato', nameBn: 'আলু', nameEn: 'Potato', axisLines: ['আলু'], profit: 4650, growth: 31, traditional: 17000, image: `${IMAGE_BASE_URL}crop-card-potato.jpg` },
+  { id: 'vegetables', nameBn: 'টমেটো ও সবজি', nameEn: 'Tomato & vegetables', axisLines: ['টমেটো ও', 'সবজি'], profit: 3900, growth: 29, traditional: 13000, image: `${IMAGE_BASE_URL}crop-card-vegetables.jpg` },
+  { id: 'maize', nameBn: 'ভুট্টা', nameEn: 'Maize', axisLines: ['ভুট্টা'], profit: 2700, growth: 20, traditional: 15000, image: `${IMAGE_BASE_URL}crop-card-maize.jpg` },
+  { id: 'mustard', nameBn: 'সরিষা', nameEn: 'Mustard', axisLines: ['সরিষা'], profit: 1700, growth: 14, traditional: 9500, image: `${IMAGE_BASE_URL}crop-card-mustard.jpg` },
 ];
 
 const CHART = { bottom: 238, top: 42, maxValue: 32000, maxProfit: 6000 };
@@ -96,7 +95,7 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
   const panelTitle = lang === 'bn' ? 'ফসলভিত্তিক অতিরিক্ত আয়' : 'Extra gain by crop';
 
   return (
-    <article className="relative isolate min-w-0 overflow-hidden rounded-3xl border border-emerald-100 bg-white shadow-soft">
+    <article className="earthy-surface relative isolate min-w-0 overflow-hidden rounded-3xl border shadow-soft">
       <img
         src={`${IMAGE_BASE_URL}seasonal-earnings-crops.svg`}
         alt=""
@@ -123,9 +122,9 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
           <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-extrabold text-slate-800">{chartTitle}</h3>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold text-slate-500">
-              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-[#cbded2]" />{lang === 'bn' ? 'প্রচলিত বিক্রি' : 'Traditional'}</span>
-              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-emerald-600" />{lang === 'bn' ? 'সরাসরি বিক্রির বাড়তি আয়' : 'Direct-sale gain'}</span>
-              <span className="hidden items-center gap-1 sm:inline-flex"><i className="w-4 border-t-2 border-dashed border-emerald-800" />{lang === 'bn' ? 'লাভের ধারা' : 'Gain trend'}</span>
+              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 bg-[var(--accent-gold)]" />{lang === 'bn' ? 'প্রচলিত বিক্রি' : 'Traditional'}</span>
+              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 bg-[var(--accent-sage)]" />{lang === 'bn' ? 'সরাসরি বিক্রির বাড়তি আয়' : 'Direct-sale gain'}</span>
+              <span className="hidden items-center gap-1 sm:inline-flex"><i className="w-4 border-t-2 border-dashed border-[var(--accent-gold)]" />{lang === 'bn' ? 'লাভের ধারা' : 'Gain trend'}</span>
             </div>
           </div>
 
@@ -153,8 +152,8 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                 const y = CHART.bottom - (tick / CHART.maxValue) * (CHART.bottom - CHART.top);
                 return (
                   <g key={tick}>
-                    <line x1="42" x2="412" y1={y} y2={y} stroke="#e2ece5" strokeWidth="1" />
-                    <text x="36" y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="13" fontWeight="600">
+                    <line x1="42" x2="412" y1={y} y2={y} stroke={tick === 0 ? 'var(--border-muted)' : 'rgba(122,130,124,.35)'} strokeWidth={tick === 0 ? '1' : '.75'} />
+                    <text x="36" y={y + 4} textAnchor="end" fill="var(--text-light)" fontSize="13" fontWeight="600">
                       {tick === 0 ? '0' : `${tick / 1000}k`}
                     </text>
                   </g>
@@ -193,19 +192,20 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                         y={baseY}
                         width={BAR_WIDTH}
                         height={baseHeight}
-                        rx="8"
-                        fill="#cbded2"
+                        fill="var(--accent-gold)"
                       />
                       <rect
                         x={x - BAR_WIDTH / 2}
                         y={gainY}
                         width={BAR_WIDTH}
                         height={gainHeight}
-                        rx="8"
-                        fill={crop.color}
+                        fill="var(--accent-sage)"
                       />
                     </g>
-                    <text x={x} y="265" textAnchor="middle" fill="#475569" fontSize="15" fontWeight="700">
+                    <text x={x} y={Math.max(CHART.top + 10, gainY - 7)} textAnchor="middle" fill="var(--text-light)" fontSize="10" fontWeight="800">
+                      {formatMoney(saleTotal)}
+                    </text>
+                    <text x={x} y="265" textAnchor="middle" fill="var(--text-light)" fontSize="15" fontWeight="700">
                       <tspan x={x}>{crop.axisLines[0]}</tspan>
                       {crop.axisLines[1] && <tspan x={x} dy="17">{crop.axisLines[1]}</tspan>}
                     </text>
@@ -213,7 +213,7 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                 );
               })}
 
-              <path d={trendPath} className="earnings-trend-line" fill="none" stroke="#064e3b" strokeWidth="3" strokeDasharray="7 5" strokeLinecap="round" />
+              <path d={trendPath} className="earnings-trend-line" fill="none" stroke="var(--accent-gold)" strokeWidth="3" strokeDasharray="7 5" strokeLinecap="round" />
               {trendPoints.map((point, index) => (
                 <circle
                   key={CROPS[index].id}
@@ -221,8 +221,8 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                   cx={point.x}
                   cy={point.y}
                   r={activeIndex === index ? 6 : 4.5}
-                  fill="white"
-                  stroke={CROPS[index].color}
+                  fill="var(--accent-sage)"
+                  stroke="var(--text-light)"
                   strokeWidth="3"
                   style={{ opacity: activeIndex === index ? 1 : 0.7 }}
                 />
@@ -268,7 +268,7 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                   />
                   <span className="relative z-10 flex min-w-0 items-center justify-between gap-1">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <i className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: crop.color }} />
+                      <i className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-sage)]" />
                       <span className="truncate text-[11px] font-bold text-slate-700">{cropName(crop)}</span>
                     </span>
                     <span className="shrink-0 text-[11px] font-extrabold tabular-nums text-slate-900">৳ {formatMoney(crop.profit)}</span>
@@ -283,7 +283,7 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                       aria-valuemax={31}
                       aria-valuenow={crop.growth}
                     >
-                      <span className="block h-full rounded-full transition-all duration-300 ease-out" style={{ width: percentFill, backgroundColor: crop.color }} />
+                      <span className="block h-full rounded-full bg-[var(--accent-sage)] transition-all duration-300 ease-out" style={{ width: percentFill }} />
                     </span>
                   </span>
                 </button>

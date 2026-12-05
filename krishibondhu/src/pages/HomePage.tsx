@@ -5,13 +5,15 @@ import { t } from '../lib/i18n';
 import { marketPrices } from '../data/mockData';
 import LiveWeatherWidget from '../components/weather/LiveWeatherWidget';
 import SeasonalEarningsCard from '../components/home/SeasonalEarningsCard';
+import FarmTaskBoard from '../components/home/FarmTaskBoard';
 import ServiceShowcase from '../components/home/ServiceShowcase';
 import { Card, SmallTag } from '../components/ui';
+import type { SessionUser } from '../lib/auth';
 
 const HeroPlanetCanvas = lazy(() => import('../components/3d/HeroPlanetCanvas'));
 const MARKET_MARQUEE_DURATION_MS = 42_000;
 
-export default function HomePage({ lang, onNavigate, online, onToast }: { lang: Language; onNavigate: (tab: TabKey) => void; online: boolean; onToast: (message: string) => void }) {
+export default function HomePage({ lang, onNavigate, online, onToast, currentUser }: { lang: Language; onNavigate: (tab: TabKey) => void; online: boolean; onToast: (message: string) => void; currentUser: SessionUser | null }) {
   const marketTrackRef = useRef<HTMLDivElement>(null);
   const marketViewportRef = useRef<HTMLDivElement>(null);
 
@@ -38,29 +40,33 @@ export default function HomePage({ lang, onNavigate, online, onToast }: { lang: 
   const renderMarketCardSet = (isDuplicate: boolean) => (
     <div aria-hidden={isDuplicate || undefined} className={`flex shrink-0 gap-4 py-2 pr-4 ${isDuplicate ? 'market-price-duplicate' : ''}`}>
       {marketPrices.map((item) => <Card key={`${isDuplicate ? 'duplicate-' : ''}${item.id}`} className="w-[min(88vw,360px)] shrink-0 p-4 transition hover:-translate-y-0.5 hover:shadow-lift sm:p-5">
-        <div className="flex items-start justify-between gap-2"><div><div className="text-sm font-extrabold text-slate-900">{lang === 'bn' ? item.nameBn : item.name}</div><div className="mt-1 text-xs text-slate-400">{item.region} <span className="mx-1">·</span> {lang === 'bn' ? 'আজকের দর' : 'Today'}</div></div><span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-extrabold text-emerald-700"><ArrowUpRight size={12} />+{item.delta}%</span></div>
+        <div className="flex items-start justify-between gap-2"><div><div className="text-sm font-extrabold text-slate-900">{lang === 'bn' ? item.nameBn : item.name}</div><div className="mt-1 text-xs text-slate-400">{item.region} <span className="mx-1">·</span> {lang === 'bn' ? 'আজকের দর' : 'Today'}</div></div><span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--accent-gold-soft)] px-2 py-1 text-[11px] font-extrabold text-[var(--accent-gold)]"><ArrowUpRight size={12} />+{item.delta}%</span></div>
         <div className="my-4 grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-slate-50 p-3"><div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{t(lang, 'local')}</div><div className="mt-1 text-xl font-extrabold text-slate-700">৳{item.local}</div><div className="text-[10px] text-slate-400">{item.unit}</div></div>
-          <div className="rounded-xl bg-emerald-50 p-3"><div className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">{t(lang, 'direct')}</div><div className="mt-1 text-xl font-extrabold text-emerald-800">৳{item.direct}</div><div className="text-[10px] text-emerald-700/70">{item.unit}</div></div>
+            <div className="rounded-xl bg-[var(--surface-inner)] p-3"><div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{t(lang, 'local')}</div><div className="mt-1 text-xl font-extrabold text-[var(--text-primary)]">৳{item.local}</div><div className="text-[10px] text-[var(--text-secondary)]">{item.unit}</div></div>
+            <div className="rounded-xl bg-[var(--surface-inner-muted)] p-3"><div className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">{t(lang, 'direct')}</div><div className="mt-1 text-xl font-extrabold text-[var(--accent-gold)]">৳{item.direct}</div><div className="text-[10px] text-[var(--text-secondary)]">{item.unit}</div></div>
         </div>
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><ArrowDownRight size={14} className="rotate-180" />{t(lang, 'extra')}</div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-mint-bright)]"><ArrowDownRight size={14} className="rotate-180" />{t(lang, 'extra')}</div>
       </Card>)}
     </div>
   );
 
-  return <div className="space-y-6 animate-float-in">
-    <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-700 px-5 py-6 text-white shadow-lift sm:px-7 sm:py-8">
-      <div className="absolute -right-8 -top-8 h-44 w-44 rounded-full border border-white/10" /><div className="absolute -right-2 -top-2 h-32 w-32 rounded-full border border-white/10" />
-      <div className="absolute bottom-0 right-12 opacity-[.09]"><Sprout size={150} strokeWidth={1} /></div>
-      <div className="relative z-10 grid items-center gap-2 md:grid-cols-[1.2fr_.8fr] md:gap-0">
-        <div className="max-w-xl">
-          <div className="mb-3 flex flex-wrap items-center gap-2"><SmallTag tone="green"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{online ? t(lang, 'online') : t(lang, 'offline')}</SmallTag><SmallTag tone="slate"><ShieldCheck size={12} /> KrishiBondhu verified demo</SmallTag></div>
-          <p className="text-sm font-medium text-emerald-100">{lang === 'bn' ? 'আসসালামু আলাইকুম, রহিম মিয়া — বগুড়া সদর' : `${t(lang, 'greeting')} — ${t(lang, 'location')}`}</p>
-          <h1 className={`mt-2 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl ${lang === 'bn' ? 'font-bangla' : ''}`}>{t(lang, 'homeTitle')}</h1>
-          <p className="mt-3 max-w-md text-sm leading-6 text-emerald-100/90">{t(lang, 'homeSub')}</p>
-          <div className="mt-5 flex flex-wrap items-center gap-3"><button onClick={() => onNavigate('doctor')} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-emerald-900 shadow transition hover:bg-emerald-50"><Leaf size={16} /> {t(lang, 'doctorAction')} <ArrowUpRight size={15} /></button><span className="text-xs font-medium text-emerald-100/80"><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-lime-300" />{lang === 'bn' ? 'আজকের কাজের সারাংশ প্রস্তুত' : 'Today’s farm snapshot is ready'}</span></div>
+  return <div className="space-y-5 animate-float-in">
+    <section className="relative overflow-hidden rounded-3xl border border-emerald-100 bg-[#B7DDB0] px-5 py-5 shadow-soft sm:px-7 sm:py-6">
+      <div className="absolute -right-8 -top-8 h-44 w-44 rounded-full border border-emerald-900/10" /><div className="absolute -right-2 -top-2 h-32 w-32 rounded-full border border-emerald-900/10" />
+      <div className="absolute bottom-0 right-12 text-emerald-900 opacity-[.05]"><Sprout size={120} strokeWidth={1} /></div>
+      <div className="relative z-10 grid items-center gap-2 md:min-h-[17rem] md:grid-cols-[minmax(0,1.2fr)_minmax(12rem,.8fr)] md:gap-0">
+        <div className="mx-auto flex max-w-3xl -translate-y-1 flex-col items-center text-center md:mx-0 md:-translate-y-3">
+          <div className="mb-3 flex flex-wrap items-center justify-center gap-2"><SmallTag tone="green"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{online ? t(lang, 'online') : t(lang, 'offline')}</SmallTag><SmallTag tone="slate"><ShieldCheck size={12} /> KrishiBondhu verified demo</SmallTag></div>
+          <p className="text-center text-sm font-medium text-[#355B45]">
+            {lang === 'bn'
+              ? `আসসালামু আলাইকুম, ${currentUser?.fullName ?? 'রহিম মিয়া'} — ${currentUser?.location?.address || 'বগুড়া সদর'}`
+              : `${lang === 'en' && currentUser?.fullName ? `Assalamu Alaikum, ${currentUser.fullName}` : t(lang, 'greeting')} — ${currentUser?.location?.address || t(lang, 'location')}`}
+          </p>
+          <h1 className={`mt-2 text-3xl font-black leading-tight tracking-tight text-[#26352D] sm:text-4xl ${lang === 'bn' ? 'font-bangla' : ''}`}>{t(lang, 'homeTitle')}</h1>
+          <p className="mt-2 max-w-xl text-center text-base font-medium leading-7 text-[#355B45]">{t(lang, 'homeSub')}</p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3"><button onClick={() => onNavigate('doctor')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-900"><Leaf size={16} /> {t(lang, 'doctorAction')} <ArrowUpRight size={15} /></button><span className="text-xs font-medium text-[#355B45]"><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-lime-500" />{lang === 'bn' ? 'আজকের কাজের সারাংশ প্রস্তুত' : 'Today’s farm snapshot is ready'}</span></div>
         </div>
-        <div className="mx-auto h-52 w-full max-w-[230px] sm:h-60 sm:max-w-[270px] md:h-72 md:max-w-none">
+        <div className="mx-auto h-28 w-full max-w-28 translate-y-1 md:h-52 md:max-w-[240px] md:translate-y-8">
           <Suspense fallback={<div className="mx-auto aspect-square h-full rounded-full bg-gradient-to-br from-sky-400/80 via-cyan-700 to-slate-950/70 shadow-[0_0_50px_rgba(52,211,153,.22)]" />}>
             <HeroPlanetCanvas />
           </Suspense>
@@ -72,6 +78,8 @@ export default function HomePage({ lang, onNavigate, online, onToast }: { lang: 
       <LiveWeatherWidget lang={lang} variant="full" />
       <SeasonalEarningsCard lang={lang} />
     </section>
+
+    <FarmTaskBoard lang={lang} onToast={onToast} />
 
     <section>
       <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -97,8 +105,8 @@ export default function HomePage({ lang, onNavigate, online, onToast }: { lang: 
             {renderMarketCardSet(false)}
             {renderMarketCardSet(true)}
           </div>
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#f8fafc] to-transparent sm:w-12" />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#f8fafc] to-transparent sm:w-12" />
+          <div aria-hidden="true" className="carousel-edge-fade-left pointer-events-none absolute inset-y-0 left-0 z-10 w-8 sm:w-12" />
+          <div aria-hidden="true" className="carousel-edge-fade-right pointer-events-none absolute inset-y-0 right-0 z-10 w-8 sm:w-12" />
         </div>
         <button type="button" aria-label={lang === 'bn' ? 'পরের বাজারদর দেখুন' : 'Show next market prices'} onClick={() => moveMarketTrack(1)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-emerald-100 bg-white/95 text-emerald-800 shadow-sm transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
           <ChevronRight size={18} aria-hidden="true" />

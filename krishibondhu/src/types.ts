@@ -1,5 +1,5 @@
 export type Language = 'en' | 'bn';
-export type TabKey = 'home' | 'doctor' | 'credit' | 'market' | 'quality';
+export type TabKey = 'home' | 'doctor' | 'credit' | 'market' | 'agricultural-market' | 'quality';
 export type DiagnosisKey =
   | 'potato'
   | 'rice'

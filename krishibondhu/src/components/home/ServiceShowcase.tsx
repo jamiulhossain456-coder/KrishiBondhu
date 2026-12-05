@@ -73,16 +73,15 @@ const ServiceCardContent = memo(function ServiceCardContent({
         className="absolute inset-0 h-full w-full object-cover"
       />
       <span aria-hidden="true" className="service-carousel-image-wash absolute inset-0" />
-      <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 z-[1] h-[78%] w-[72%] bg-gradient-to-t from-slate-50/60 via-slate-50/20 to-transparent" />
-      <span className="relative z-10 flex h-full w-[68%] min-w-0 flex-col items-start justify-end gap-1.5 pb-3 pl-2.5 pr-1 sm:w-[62%] sm:gap-2.5 sm:pb-5 sm:pl-5 sm:pr-3 md:gap-3 md:pb-6 md:pl-6">
+      <span className="service-carousel-copy relative z-10 flex h-full w-[68%] min-w-0 flex-col items-start justify-end gap-1.5 pb-3 pl-2.5 pr-1 sm:w-[62%] sm:gap-2.5 sm:pb-5 sm:pl-5 sm:pr-3 md:gap-3 md:pb-6 md:pl-6">
         <span className="flex min-w-0 items-center gap-2">
           <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl sm:h-10 sm:w-10 sm:rounded-2xl ${background}`}>{icon}</span>
           <span className="min-w-0">
-            <span className="block truncate text-[11px] font-extrabold text-emerald-950 sm:text-sm md:text-base">{t(lang, titleKey)}</span>
-            <span className="mt-0.5 inline-flex rounded-full bg-white/80 px-2 py-0.5 text-[8px] font-extrabold text-emerald-800 ring-1 ring-emerald-100 sm:text-[9px]">{badge}</span>
+              <span className="service-carousel-title block truncate text-[11px] font-extrabold text-emerald-950 sm:text-sm md:text-base">{t(lang, titleKey)}</span>
+              <span className="service-carousel-badge mt-0.5 inline-flex rounded-full bg-white/80 px-2 py-0.5 text-[8px] font-extrabold text-emerald-800 ring-1 ring-emerald-100 sm:text-[9px]">{badge}</span>
           </span>
         </span>
-        <span className="relative block min-h-[2.2em] w-full text-[9px] leading-3.5 text-slate-600 sm:text-[11px] sm:leading-4 md:text-xs md:leading-5">
+        <span className="service-carousel-description relative block min-h-[2.2em] w-full text-[9px] leading-3.5 text-slate-600 sm:text-[11px] sm:leading-4 md:text-xs md:leading-5">
           <span aria-hidden={!isCentered} className={`absolute inset-x-0 top-0 line-clamp-2 transition-opacity duration-200 ${isCentered ? 'opacity-100' : 'opacity-0'}`}>{t(lang, descriptionKey)}</span>
           <span aria-hidden={isCentered} className={`absolute inset-x-0 top-0 line-clamp-1 transition-opacity duration-200 ${isCentered ? 'opacity-0' : 'opacity-100'}`}>{t(lang, descriptionKey)}</span>
         </span>
@@ -331,11 +330,6 @@ export default function ServiceShowcase({ lang, onNavigate }: ServiceShowcasePro
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
         >
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-30 h-[12%] bg-gradient-to-b from-[#f8fafc] to-transparent" />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[12%] bg-gradient-to-t from-[#f8fafc] to-transparent" />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-30 w-[8%] bg-gradient-to-r from-[#f8fafc] to-transparent" />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-30 w-[8%] bg-gradient-to-l from-[#f8fafc] to-transparent" />
-
           {SERVICE_TABS.flatMap((tab, index) => {
             const offset = circularOffset(index, activeIndex, SERVICE_TABS.length);
             if (SERVICE_TABS.length === 2 && offset !== 0) {
@@ -420,7 +414,7 @@ export default function ServiceShowcase({ lang, onNavigate }: ServiceShowcasePro
               <button
                 type="button"
                 aria-label={lang === 'bn' ? 'আগের কৃষিসেবা' : 'Previous farm service'}
-                className="absolute left-0 top-[40%] z-40 grid h-7 w-7 place-items-center rounded-full bg-white/80 text-emerald-800 shadow-sm backdrop-blur transition hover:bg-white hover:text-emerald-950 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-9 sm:w-9"
+                className="absolute left-0 top-[40%] z-40 grid h-7 w-7 place-items-center rounded-full bg-[#355B45] text-white shadow-sm transition hover:bg-[#294735] hover:text-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#355B45] sm:h-9 sm:w-9"
                 onClick={() => step(-1)}
               >
                 <ChevronLeft size={19} aria-hidden="true" />
@@ -428,7 +422,7 @@ export default function ServiceShowcase({ lang, onNavigate }: ServiceShowcasePro
               <button
                 type="button"
                 aria-label={lang === 'bn' ? 'পরের কৃষিসেবা' : 'Next farm service'}
-                className="absolute right-0 top-[40%] z-40 grid h-7 w-7 place-items-center rounded-full bg-white/80 text-emerald-800 shadow-sm backdrop-blur transition hover:bg-white hover:text-emerald-950 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-9 sm:w-9"
+                className="absolute right-0 top-[40%] z-40 grid h-7 w-7 place-items-center rounded-full bg-[#355B45] text-white shadow-sm transition hover:bg-[#294735] hover:text-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#355B45] sm:h-9 sm:w-9"
                 onClick={() => step(1)}
               >
                 <ChevronRight size={19} aria-hidden="true" />
@@ -448,7 +442,7 @@ export default function ServiceShowcase({ lang, onNavigate }: ServiceShowcasePro
                 aria-label={`${lang === 'bn' ? 'সেবা দেখুন' : 'Show'}: ${t(lang, titleKey)}`}
                 aria-current={isActive ? 'true' : undefined}
                 onClick={() => selectService(index)}
-                className={`h-2.5 rounded-full transition-all duration-300 ${isActive ? 'w-7 bg-emerald-700' : 'w-2.5 bg-emerald-200 hover:bg-emerald-400'}`}
+                className={`h-2.5 rounded-full transition-all duration-300 ${isActive ? 'w-7 bg-[#355B45]' : 'w-2.5 bg-[#B7DDB0] hover:bg-[#8FBF9F]'}`}
               />
             );
           })}

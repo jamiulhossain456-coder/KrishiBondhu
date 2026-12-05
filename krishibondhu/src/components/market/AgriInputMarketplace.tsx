@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Calculator, CheckCircle2, ChevronDown, ClipboardCopy, MapPin, Minus, PackageOpen, Plus, Printer, ReceiptText, Search, ShoppingBag, Sprout, Trash2, Truck, X } from 'lucide-react';
 import type { Language } from '../../types';
-import type { SessionUser } from '../../lib/auth';
+import { hasUserRole, type SessionUser } from '../../lib/auth';
 import { Card, PrimaryButton, SectionTitle, SmallTag } from '../ui';
 import { Modal } from '../ui/Modal';
 
@@ -147,7 +147,7 @@ function loadSavedState(storageKey: string, profileId: string): SavedState {
   }
 }
 
-export default function AgriInputMarketplace({ lang, user }: { lang: Language; user: SessionUser | null }) {
+export default function AgriInputMarketplace({ lang, user, onOpenAuth }: { lang: Language; user: SessionUser | null; onOpenAuth: () => void }) {
   const storageKey = `krishibondhu.agri-inputs.v1:${user?.id ?? 'guest'}`;
   const [saved, setSaved] = useState<SavedState>(() => loadSavedState(storageKey, user?.id ?? 'guest'));
   const [category, setCategory] = useState<Category>('all');
@@ -160,6 +160,12 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
   const [highlight, setHighlight] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const bn = lang === 'bn';
+  const hasMarketAccess = hasUserRole(user, 'farmer') || hasUserRole(user, 'buyer');
+  const requireMarketAccess = () => {
+    if (hasMarketAccess) return true;
+    onOpenAuth();
+    return false;
+  };
 
   useEffect(() => {
     try {
@@ -245,6 +251,7 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
   }
 
   function addMarketItem(item: MarketItem, quantity = 1, fromCalculator = false, kgQuantity?: number) {
+    if (!requireMarketAccess()) return;
     const calculatorSource = fromCalculator ? `${saved.landArea} ${saved.landUnit}` : undefined;
     setSaved((old) => {
       const existing = old.cart.find((cartItem) => cartItem.id === item.id && !!cartItem.fromCalculator === fromCalculator);
@@ -269,6 +276,7 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
   }
 
   function changeCart(id: string, delta: number) {
+    if (!requireMarketAccess()) return;
     setSaved((old) => ({
       ...old,
       cart: old.cart.map((item) => {
@@ -282,38 +290,44 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
   }
 
   function removeCart(id: string) {
+    if (!requireMarketAccess()) return;
     setSaved((old) => ({ ...old, cart: old.cart.filter((item) => item.id !== id) }));
   }
 
-  function confirmOrder() {
-    if (!saved.cart.length) return;
-    const createdAt = new Date().toISOString();
-    const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
-    const order: InputOrder = {
-      id: `TRK-INP-${suffix}`,
-      receiptNumber: `RCP-INP-${suffix}`,
-      trackingId: `TRK-INP-${suffix}`,
-      total: cartTotal,
-      subtotal: cartSubtotal,
-      deliveryFee,
-      discount: cartDiscount,
-      delivery,
-      createdAt,
-      buyerName: user?.fullName ?? (bn ? 'অতিথি ক্রেতা' : 'Guest buyer'),
-      location: user?.location?.address ?? `${saved.profile.region}${bn ? ' জেলা' : ' District'}`,
-      paymentMethod: bn ? 'ক্যাশ অন ডেলিভারি' : 'Cash on delivery',
-      paymentStatus: bn ? 'অর্ডার সম্পন্ন হলে পরিশোধযোগ্য' : 'Payable on order completion',
-      items: saved.cart.map((item) => ({ ...item })),
-      stage: 0,
-      progress: 25,
-      logs: [{ stage: 0, message: bn ? 'অর্ডার নিশ্চিত হয়েছে' : 'Order confirmed', createdAt }],
-    };
-    setSaved((old) => ({ ...old, orders: [order, ...old.orders].slice(0, 20), cart: [] }));
-    setReceipt(order);
-    setCopiedReceipt(null);
+  function visitMarketplaceItem(item: CartItem) {
+    const marketplaceId = item.id.startsWith('calc-') ? `market-${item.id.slice(5)}` : item.id;
+    const marketplaceItem = marketItems.find(({ id }) => id === marketplaceId);
+    if (marketplaceItem) {
+      setCategory(marketplaceItem.category);
+      setSearch('');
+      window.requestAnimationFrame(() => {
+        document.getElementById(`market-item-${marketplaceItem.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      return;
+    }
+
+    if (item.id.startsWith('calc-') && item.category === 'seed') {
+      const seed = seeds.find(({ id }) => id === item.id.slice(5));
+      if (seed) {
+        scrollToCalculator(seed);
+        return;
+      }
+    }
+
+    if (item.id.startsWith('calc-') && item.category === 'fertilizer') {
+      const fertilizer = fertilizers.find(({ id }) => id === item.id.slice(5));
+      if (fertilizer) {
+        jump('fertilizer-advisory');
+        setDetails(fertilizer);
+        return;
+      }
+    }
+
+    jump('input-marketplace');
   }
 
   function advanceOrder(order: InputOrder) {
+    if (!requireMarketAccess()) return;
     if (order.stage >= 3) return;
     const stage = order.stage + 1;
     const createdAt = new Date().toISOString();
@@ -332,6 +346,7 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
   }
 
   function printReceipt() {
+    if (!requireMarketAccess()) return;
     document.documentElement.classList.add('print-input-receipt');
     const cleanup = () => document.documentElement.classList.remove('print-input-receipt');
     window.addEventListener('afterprint', cleanup, { once: true });
@@ -340,6 +355,7 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
   }
 
   async function copyReceipt(order: InputOrder) {
+    if (!requireMarketAccess()) return;
     const detailsText = [
       `KrishiBondhu Input Receipt ${order.receiptNumber}`,
       `Tracking ID: ${order.trackingId}`,
@@ -364,7 +380,10 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
     }
   }
 
-  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const jump = (id: string) => {
+    if (id === 'input-orders' && !requireMarketAccess()) return;
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const matchingFertilizers = fertilizers.filter((item) => item.crops.includes(fertilizerCrop));
   const visibleItems = marketItems.filter((item) => (category === 'all' || item.category === category) && (`${item.name} ${item.nameBn}`.toLowerCase().includes(search.toLowerCase())));
   const fmt = (value: number) => `৳${value.toLocaleString(bn ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 1 })}`;
@@ -477,7 +496,7 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
         <div className="grid gap-3 sm:grid-cols-2">
           {visibleItems.map((item)=><Card key={item.id} className="p-4">
             <div className="flex items-start justify-between gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-800">{item.category==='tool'?<PackageOpen size={21}/>:<Sprout size={21}/>}</div><SmallTag tone="green"><BadgeCheck size={11}/>{bn?item.stockBn:item.stock}</SmallTag></div>
-            <h3 className="mt-3 text-sm font-extrabold text-slate-900">{bn?item.nameBn:item.name}</h3>
+            <h3 id={`market-item-${item.id}`} className="mt-3 text-sm font-extrabold text-slate-900">{bn?item.nameBn:item.name}</h3>
             <p className="mt-1 text-lg font-extrabold text-emerald-900">{fmt(item.price)} <span className="text-xs font-bold text-slate-400">/ {item.unit}</span></p>
             <button type="button" onClick={()=>addMarketItem(item)} className="mt-4 w-full rounded-xl bg-emerald-800 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-900"><ShoppingBag size={14} className="mr-1 inline"/>{bn?'ঝুড়িতে যোগ করুন':'Add to Basket'}</button>
           </Card>)}
@@ -500,7 +519,9 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
                 <div className="flex justify-between gap-3"><span className="text-slate-500">{bn?'ডেলিভারি / হ্যান্ডলিং':'Delivery / handling'}</span><strong>{fmt(deliveryFee)}</strong></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-500">{bn?'ছাড়':'Discount'}</span><strong>−{fmt(cartDiscount)}</strong></div>
                 <div className="flex justify-between gap-3 border-t border-dashed border-slate-200 pt-2 text-sm"><span className="font-extrabold text-slate-800">{bn?'সর্বমোট':'Grand total'}</span><strong className="text-lg text-emerald-900">{fmt(cartTotal)}</strong></div>
-                <button type="button" onClick={confirmOrder} className="mt-1 w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-extrabold text-white hover:bg-emerald-900">{bn?'অর্ডার নিশ্চিত করুন':'Confirm Order'}</button>
+                <div className="mt-1 grid gap-2">
+                  {saved.cart.map((item)=><button key={item.id} type="button" onClick={()=>visitMarketplaceItem(item)} className="w-full rounded-xl bg-emerald-800 px-4 py-3 text-left text-sm font-extrabold text-white transition hover:bg-emerald-900">{bn?'বাজারে দেখুন':'Visit in Marketplace'} — {bn?item.nameBn:item.name}</button>)}
+                </div>
               </div>
             </>}
           </Card>
@@ -508,7 +529,9 @@ export default function AgriInputMarketplace({ lang, user }: { lang: Language; u
       </div>
       <section id="input-orders" className="scroll-mt-36 space-y-4">
         <SectionTitle title={bn?'ইনপুট অর্ডার ও লাইভ ট্র্যাকার':'Input Orders & Live Tracker'} subtitle={bn?'সক্রিয় ও আগের অর্ডারের রসিদ এবং ডেলিভারি অগ্রগতি দেখুন।':'Review receipts and track current or past input orders.'} />
-        {!saved.orders.length
+        {!hasMarketAccess
+          ? <Card className="flex flex-col items-start gap-3 p-6 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-slate-600">{bn?'অর্ডার ও ডেলিভারি ট্র্যাক করতে ক্রেতা বা কৃষক হিসেবে সাইন ইন করুন।':'Sign in as a Buyer or Farmer to view order and delivery tracking.'}</p><button type="button" onClick={onOpenAuth} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">{bn?'সাইন ইন / নিবন্ধন':'Sign In / Register'}</button></Card>
+          : !saved.orders.length
           ? <Card className="border-dashed p-6 text-center text-sm text-slate-500">{bn?'এখনও কোনো ইনপুট অর্ডার নেই।':'No input orders yet.'}</Card>
           : <div className="space-y-4">{saved.orders.map((order)=><InputOrderTracker key={order.id} order={order} lang={lang} formatMoney={fmt} onAdvance={advanceOrder} onViewReceipt={setReceipt} />)}</div>}
       </section>
