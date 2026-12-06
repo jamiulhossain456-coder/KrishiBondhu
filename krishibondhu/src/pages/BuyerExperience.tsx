@@ -9,6 +9,7 @@ import MainNavigation, { type MainNavigationItem } from '../components/MainNavig
 import CropMarketplace from '../components/market/CropMarketplace';
 import SiteFooter, { type FooterDestination } from '../components/SiteFooter';
 import AgriculturalLoan from '../components/credit/AgriculturalLoan';
+import { FloatingConsultantAssistant } from '../components/doctor/ConsultantAssistant';
 
 export type BuyerView = 'home' | 'marketplace' | 'auctions' | 'direct' | 'orders' | 'transactions' | 'account' | 'loan' | 'inputs';
 type SortOrder = 'recent' | 'price-low' | 'price-high' | 'grade';
@@ -1058,6 +1059,7 @@ export default function BuyerExperience({ lang, user, initialView = 'home', onCh
       <p className="rounded-xl border border-amber-100 bg-amber-50/70 p-3 text-[11px] leading-5 text-amber-900">{c.localNotice}</p>
     </main>
     {view === 'home' && <SiteFooter lang={lang} role="buyer" showIntroduction onNavigate={navigateFooter} />}
+    {(view === 'marketplace' || view === 'auctions' || view === 'direct') && <FloatingConsultantAssistant lang={lang} />}
     <BottomNavigation ariaLabel={t(lang, 'mobileNavigation')} items={[
       { id: 'home', label: c.home, icon: Home, active: !mobileMenuOpen && view === 'home', onClick: () => { setMobileMenuOpen(false); setView('home'); } },
       { id: 'marketplace', label: c.crops, icon: ShoppingBasket, active: !mobileMenuOpen && (view === 'marketplace' || view === 'auctions' || view === 'direct'), onClick: () => { setMobileMenuOpen(false); setView('marketplace'); } },

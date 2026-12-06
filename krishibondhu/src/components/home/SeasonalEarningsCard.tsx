@@ -6,7 +6,8 @@ interface CropEarning {
   id: string;
   nameBn: string;
   nameEn: string;
-  axisLines: [string, string?];
+  axisLinesBn: [string, string?];
+  axisLinesEn: [string, string?];
   profit: number;
   growth: number;
   traditional: number;
@@ -16,11 +17,11 @@ interface CropEarning {
 const IMAGE_BASE_URL = `${import.meta.env.BASE_URL}images/`;
 
 const CROPS: CropEarning[] = [
-  { id: 'boro', nameBn: 'বোরো ধান', nameEn: 'Boro rice', axisLines: ['বোরো ধান'], profit: 5500, growth: 26, traditional: 23500, image: `${IMAGE_BASE_URL}crop-card-boro.jpg` },
-  { id: 'potato', nameBn: 'আলু', nameEn: 'Potato', axisLines: ['আলু'], profit: 4650, growth: 31, traditional: 17000, image: `${IMAGE_BASE_URL}crop-card-potato.jpg` },
-  { id: 'vegetables', nameBn: 'টমেটো ও সবজি', nameEn: 'Tomato & vegetables', axisLines: ['টমেটো ও', 'সবজি'], profit: 3900, growth: 29, traditional: 13000, image: `${IMAGE_BASE_URL}crop-card-vegetables.jpg` },
-  { id: 'maize', nameBn: 'ভুট্টা', nameEn: 'Maize', axisLines: ['ভুট্টা'], profit: 2700, growth: 20, traditional: 15000, image: `${IMAGE_BASE_URL}crop-card-maize.jpg` },
-  { id: 'mustard', nameBn: 'সরিষা', nameEn: 'Mustard', axisLines: ['সরিষা'], profit: 1700, growth: 14, traditional: 9500, image: `${IMAGE_BASE_URL}crop-card-mustard.jpg` },
+  { id: 'boro', nameBn: 'বোরো ধান', nameEn: 'Boro rice', axisLinesBn: ['বোরো ধান'], axisLinesEn: ['Boro rice'], profit: 5500, growth: 26, traditional: 23500, image: `${IMAGE_BASE_URL}crop-card-boro.jpg` },
+  { id: 'potato', nameBn: 'আলু', nameEn: 'Potato', axisLinesBn: ['আলু'], axisLinesEn: ['Potato'], profit: 4650, growth: 31, traditional: 17000, image: `${IMAGE_BASE_URL}crop-card-potato.jpg` },
+  { id: 'vegetables', nameBn: 'টমেটো ও সবজি', nameEn: 'Tomato & vegetables', axisLinesBn: ['টমেটো ও', 'সবজি'], axisLinesEn: ['Tomato &', 'vegetables'], profit: 3900, growth: 29, traditional: 13000, image: `${IMAGE_BASE_URL}crop-card-vegetables.jpg` },
+  { id: 'maize', nameBn: 'ভুট্টা', nameEn: 'Maize', axisLinesBn: ['ভুট্টা'], axisLinesEn: ['Maize'], profit: 2700, growth: 20, traditional: 15000, image: `${IMAGE_BASE_URL}crop-card-maize.jpg` },
+  { id: 'mustard', nameBn: 'সরিষা', nameEn: 'Mustard', axisLinesBn: ['সরিষা'], axisLinesEn: ['Mustard'], profit: 1700, growth: 14, traditional: 9500, image: `${IMAGE_BASE_URL}crop-card-mustard.jpg` },
 ];
 
 const CHART = { bottom: 238, top: 42, maxValue: 32000, maxProfit: 6000 };
@@ -30,6 +31,26 @@ const BAR_WIDTH = 30;
 const formatMoney = (value: number) => value.toLocaleString('en-US');
 const cropTotal = CROPS.reduce((sum, crop) => sum + crop.profit, 0);
 const averageGrowth = Math.round(CROPS.reduce((sum, crop) => sum + crop.growth, 0) / CROPS.length);
+const chartCopy = {
+  en: {
+    traditional: 'Traditional sales',
+    directSale: 'Direct sale total',
+    extraGain: 'Extra gain',
+    profitGrowth: 'Profit growth',
+    directSaleGain: 'Direct-sale gain',
+    gainTrend: 'Gain trend',
+    chartDescription: 'Crop sale bars and gain trend. Use arrow keys to select crops.',
+  },
+  bn: {
+    traditional: 'প্রচলিত বিক্রি',
+    directSale: 'সরাসরি বিক্রির মোট',
+    extraGain: 'অতিরিক্ত আয়',
+    profitGrowth: 'লাভের বৃদ্ধি',
+    directSaleGain: 'সরাসরি বিক্রির বাড়তি আয়',
+    gainTrend: 'লাভের ধারা',
+    chartDescription: 'ফসলভিত্তিক বিক্রির বার চার্ট ও লাভের প্রবণতা। বার বাছতে তীর চিহ্ন ব্যবহার করুন।',
+  },
+} as const;
 
 function getTrendY(profit: number): number {
   return CHART.bottom - (profit / CHART.maxProfit) * 112;
@@ -56,6 +77,7 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
   const cropRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeIndex = hoveredIndex ?? selectedIndex;
   const activeCrop = CROPS[activeIndex];
+  const labels = chartCopy[lang];
   const trendPoints = CROPS.map((crop, index) => ({ x: BAR_X[index], y: getTrendY(crop.profit) }));
   const trendPath = getSmoothPath(trendPoints);
 
@@ -122,9 +144,9 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
           <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-extrabold text-slate-800">{chartTitle}</h3>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold text-slate-500">
-              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 bg-[var(--accent-gold)]" />{lang === 'bn' ? 'প্রচলিত বিক্রি' : 'Traditional'}</span>
-              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 bg-[var(--accent-sage)]" />{lang === 'bn' ? 'সরাসরি বিক্রির বাড়তি আয়' : 'Direct-sale gain'}</span>
-              <span className="hidden items-center gap-1 sm:inline-flex"><i className="w-4 border-t-2 border-dashed border-[var(--accent-gold)]" />{lang === 'bn' ? 'লাভের ধারা' : 'Gain trend'}</span>
+              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 bg-[var(--accent-gold)]" />{labels.traditional}</span>
+              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 bg-[var(--accent-sage)]" />{labels.directSaleGain}</span>
+              <span className="hidden items-center gap-1 sm:inline-flex"><i className="w-4 border-t-2 border-dashed border-[var(--accent-gold)]" />{labels.gainTrend}</span>
             </div>
           </div>
 
@@ -146,7 +168,7 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
               className="earnings-chart h-auto w-full overflow-visible"
               viewBox="0 0 440 300"
               role="group"
-              aria-label={lang === 'bn' ? 'ফসলভিত্তিক বিক্রির বার চার্ট ও লাভের প্রবণতা। বার বাছতে তীর চিহ্ন ব্যবহার করুন।' : 'Crop sale bars and gain trend. Use arrow keys to select crops.'}
+              aria-label={labels.chartDescription}
             >
               {[0, 10000, 20000, 30000].map((tick) => {
                 const y = CHART.bottom - (tick / CHART.maxValue) * (CHART.bottom - CHART.top);
@@ -168,13 +190,14 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                 const gainY = baseY - gainHeight;
                 const isActive = activeIndex === index;
                 const saleTotal = crop.traditional + crop.profit;
+                const axisLines = lang === 'bn' ? crop.axisLinesBn : crop.axisLinesEn;
                 return (
                   <g
                     key={crop.id}
                     ref={(node) => { graphRefs.current[index] = node; }}
                     className="earnings-bar-group"
                     role="button"
-                    aria-label={`${crop.nameBn}: traditional ৳${formatMoney(crop.traditional)}, direct sale ৳${formatMoney(saleTotal)}, extra gain ৳${formatMoney(crop.profit)}, +${crop.growth}%`}
+                    aria-label={`${cropName(crop)}: ${labels.traditional} ৳${formatMoney(crop.traditional)}, ${labels.directSale} ৳${formatMoney(saleTotal)}, ${labels.extraGain} ৳${formatMoney(crop.profit)}, +${crop.growth}%`}
                     aria-pressed={selectedIndex === index}
                     tabIndex={isActive ? 0 : -1}
                     onMouseEnter={() => setHoveredIndex(index)}
@@ -185,7 +208,7 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                     onKeyDown={(event) => handleKeyNavigation(event, index, 'graph')}
                     style={{ opacity: activeIndex === index ? 1 : 0.58 }}
                   >
-                    <title>{`${crop.nameBn} · Traditional ৳${formatMoney(crop.traditional)} · Direct sale ৳${formatMoney(saleTotal)} · Extra ৳${formatMoney(crop.profit)}`}</title>
+                    <title>{`${cropName(crop)} · ${labels.traditional} ৳${formatMoney(crop.traditional)} · ${labels.directSale} ৳${formatMoney(saleTotal)} · ${labels.extraGain} ৳${formatMoney(crop.profit)}`}</title>
                     <g className="earnings-bar-stack" style={{ animationDelay: `${index * 70}ms` }}>
                       <rect
                         x={x - BAR_WIDTH / 2}
@@ -206,8 +229,8 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                       {formatMoney(saleTotal)}
                     </text>
                     <text x={x} y="265" textAnchor="middle" fill="var(--text-light)" fontSize="15" fontWeight="700">
-                      <tspan x={x}>{crop.axisLines[0]}</tspan>
-                      {crop.axisLines[1] && <tspan x={x} dy="17">{crop.axisLines[1]}</tspan>}
+                      <tspan x={x}>{axisLines[0]}</tspan>
+                      {axisLines[1] && <tspan x={x} dy="17">{axisLines[1]}</tspan>}
                     </text>
                   </g>
                 );
@@ -278,7 +301,7 @@ export default function SeasonalEarningsCard({ lang }: { lang: Language }) {
                     <span
                       className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-emerald-100"
                       role="progressbar"
-                      aria-label={`${crop.nameBn} profit growth`}
+                      aria-label={`${cropName(crop)} ${labels.profitGrowth}`}
                       aria-valuemin={0}
                       aria-valuemax={31}
                       aria-valuenow={crop.growth}

@@ -791,3 +791,61 @@ body.farmer-theme ::selection { background: var(--farmer-gold); color: var(--far
   color: #355B45 !important;
 }
 .service-carousel-copy .service-carousel-description.text-slate-600 { color: #3F463D !important; }
+
+.main-navigation-brand-mark {
+  border: 1px solid rgba(255, 255, 255, .6);
+  background: linear-gradient(145deg, #064e3b 0%, #047857 58%, #10b981 100%);
+  color: #f0fdf4;
+  box-shadow: 0 6px 14px rgba(6, 78, 59, .22), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.main-navigation-brand-mark::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(140deg, rgba(255, 255, 255, .18), transparent 58%);
+  content: "";
+  pointer-events: none;
+}
+.main-navigation-brand-mark svg {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .2));
+}
+.main-navigation-brand-name {
+  color: #064e3b;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.05;
+}
+.main-navigation-brand-tagline {
+  color: #047857;
+  font-size: .625rem;
+  font-weight: 600;
+  letter-spacing: .01em;
+  line-height: 1.25;
+}
+.auth-header .auth-return-button {
+  border: 1px solid #a7f3d0;
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+  color: #14532d;
+  box-shadow: 0 5px 14px rgba(1, 35, 25, .2), inset 0 1px 0 rgba(255, 255, 255, .95);
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.auth-header .auth-return-button:hover {
+  border-color: #6ee7b7;
+  background: #dcfce7;
+  box-shadow: 0 8px 18px rgba(1, 35, 25, .24), inset 0 1px 0 rgba(255, 255, 255, .95);
+  transform: translateY(-1px);
+}
+.auth-header .auth-return-button:active { transform: translateY(0); }
+.auth-header .auth-return-button:focus-visible {
+  outline: 3px solid rgba(167, 243, 208, .8);
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .main-navigation-brand-mark { width: 2.25rem; height: 2.25rem; border-radius: 1rem; }
+  .main-navigation-brand-mark svg { width: 1.375rem; height: 1.375rem; }
+  .main-navigation-brand-name { font-size: .875rem; }
+  .main-navigation-brand-tagline { font-size: .5625rem; }
+}

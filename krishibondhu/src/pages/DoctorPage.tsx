@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { Activity, AlertTriangle, BookOpenCheck, Calculator, CheckCircle2, Clock3, Eye, FlaskConical, Info, Leaf, RotateCw, ShieldAlert, Sparkles, Trash2 } from 'lucide-react';
 import type { DiagnosisKey, Language } from '../types';
 import { agriculturalProducts, formatMarketplacePrice, type ProductRecommendationContext } from '../data/agriculturalProducts';
@@ -25,6 +24,7 @@ import AudioButton from '../components/AudioButton';
 import { Card, PrimaryButton, SectionTitle, SmallTag } from '../components/ui';
 import TreatmentAdvice from '../components/doctor/TreatmentAdvice';
 import ConsultantChatPopup, { type ConsultationContext } from '../components/doctor/ConsultantChatPopup';
+import { ConsultantLauncher } from '../components/doctor/ConsultantAssistant';
 import { Modal } from '../components/ui/Modal';
 
 type ResultSection = 'disease' | 'treatment' | 'marketplace';
@@ -768,18 +768,7 @@ export default function DoctorPage({
           </PrimaryButton>
           {matchedCropType && !selectedDiseaseId && !imageFile && <p className="text-center text-[11px] text-slate-500">{lang === 'bn' ? 'রোগের নমুনা বাছুন অথবা ছবি দিন।' : 'Select a disease sample or upload a photo.'}</p>}
           <div className="consultant-launcher-slot">
-            <button
-              type="button"
-              onClick={openConsultation}
-              aria-label="কৃষি পরামর্শক"
-              aria-hidden={isPageScrolled}
-              tabIndex={isPageScrolled ? -1 : 0}
-              title="কৃষি পরামর্শক"
-              className={`consultant-ai-gradient consultant-launcher-square ${isPageScrolled ? 'is-hidden' : ''}`}
-            >
-              <Sparkles size={28} strokeWidth={1.8} className="consultant-ai-sparkle" />
-              <span className="consultant-ai-tooltip">কৃষি পরামর্শক</span>
-            </button>
+            <ConsultantLauncher lang={lang} onClick={openConsultation} variant="square" hidden={isPageScrolled} />
           </div>
           {imageError && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{labels.imageError}</p>}
         </div>
@@ -1090,10 +1079,7 @@ export default function DoctorPage({
       <div className="flex shrink-0 items-center gap-3 border-b border-slate-100 p-5"><span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-50 text-rose-700"><Trash2 size={18}/></span><h3 className="text-base font-extrabold text-slate-900">{labels.removeHistoryConfirm}</h3></div>
       <div className="flex shrink-0 justify-end gap-2 p-5"><button type="button" onClick={() => setConfirmClearHistory(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">{labels.cancel}</button><button type="button" onClick={clearHistory} className="rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-rose-800">{labels.confirmClear}</button></div>
     </Modal>
-    {isPageScrolled && createPortal(<button type="button" onClick={openConsultation} aria-label="কৃষি পরামর্শক" title="কৃষি পরামর্শক" className="consultant-ai-gradient consultant-launcher-floating">
-      <Sparkles size={25} strokeWidth={1.8} className="consultant-ai-sparkle" />
-      <span className="consultant-launcher-label">কৃষি পরামর্শক</span>
-    </button>, document.body)}
+    {isPageScrolled && <ConsultantLauncher lang={lang} onClick={openConsultation} />}
     {consultationOpen && <ConsultantChatPopup context={consultationContext} onClose={() => setConsultationOpen(false)} />}
   </div>;
 }

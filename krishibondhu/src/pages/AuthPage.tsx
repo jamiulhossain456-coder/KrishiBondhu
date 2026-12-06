@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
-  ArrowUpRight, CheckCircle2, Eye, EyeOff, FileImage, FileUp, Fingerprint, Globe2,
+  ArrowLeft, ArrowUpRight, CheckCircle2, Eye, EyeOff, FileImage, FileUp, Fingerprint, Globe2,
   LocateFixed, LockKeyhole, MapPin, ShieldCheck, ShoppingBasket, Sprout, UserRound, UsersRound, X,
 } from 'lucide-react';
 import {
@@ -316,16 +316,21 @@ export default function AuthPage({
       >
         <div className="min-h-full px-3 py-4 sm:px-6 sm:py-6">
           <div className="mx-auto max-w-4xl">
-            <div className="sticky top-0 z-20 -mx-3 mb-4 flex items-center justify-between gap-3 border-b border-white/10 bg-[#073c2e]/95 px-5 py-3 backdrop-blur sm:-mx-6 sm:px-8">
-              <button type="button" onClick={returnToWelcome} className="rounded-lg px-2 py-2 text-sm font-bold text-emerald-50 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/30">{c.backWelcome}</button>
-              {onCancel && <button type="button" onClick={onCancel} className="rounded-lg px-2 py-2 text-sm font-bold text-emerald-100/80 transition hover:bg-white/10 hover:text-white">{c.back}</button>}
+            <div className="auth-header sticky top-0 z-20 -mx-3 mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/15 bg-[#073c2e] px-3 py-2.5 shadow-sm sm:-mx-6 sm:px-8">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/80 bg-white text-emerald-800 shadow-sm"><Sprout size={22} /></span>
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate text-sm font-extrabold tracking-tight text-white sm:text-base">{c.brand}</span>
+                  <span className="block truncate text-[10px] font-semibold tracking-wide text-emerald-100">{c.bangla} · FARMER FIRST</span>
+                </span>
+              </div>
+              <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                <button type="button" onClick={returnToWelcome} className="auth-return-button inline-flex min-h-10 items-center gap-2 rounded-full px-3 py-2 text-xs font-bold transition duration-200 sm:px-3.5 sm:text-sm"><ArrowLeft size={16} />{c.backWelcome}</button>
+                {onCancel && <button type="button" onClick={onCancel} className="min-h-10 rounded-lg border border-white/25 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-white/70 sm:text-sm">{c.back}</button>}
+              </div>
             </div>
             <div className="rounded-[1.75rem] border border-white/50 bg-white shadow-[0_24px_70px_rgba(0,0,0,.18)]">
       <section className="min-w-0 p-5 sm:p-8 lg:p-10">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-900 text-white"><Sprout size={24} /></span>
-          <span><span className="block font-extrabold text-emerald-950">KrishiBondhu</span><span className="block text-xs font-bold text-emerald-700">কৃষিবন্ধু · FARMER FIRST</span></span>
-        </div>
         <div className="mb-6"><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-emerald-700">{mode === 'login' ? 'WELCOME BACK' : 'CREATE YOUR ACCOUNT'}</p><h2 className={`mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl ${lang === 'bn' ? 'font-bangla' : ''}`}>{mode === 'login' ? c.title : c.registerTitle}</h2><p className="mt-2 text-sm leading-6 text-slate-500">{mode === 'login' ? c.loginSubtitle : c.registerSubtitle}</p></div>
 
         <div className="mb-6 grid grid-cols-2 rounded-2xl bg-slate-100 p-1.5" role="tablist" aria-label="Authentication mode">

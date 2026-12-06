@@ -66,14 +66,13 @@ export default function MainNavigation({
   return <header className="sticky top-0 z-50 border-b border-white/50 bg-white/55 shadow-[0_8px_30px_rgba(6,95,70,.05)] backdrop-blur-2xl supports-[backdrop-filter]:bg-white/45">
     <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <button type="button" onClick={onHome} className="flex shrink-0 items-center gap-2.5 text-left" aria-label={t(lang, 'brandHome')}>
-          <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-900 text-white shadow-sm">
-            <Sprout size={22} strokeWidth={2.4} />
-            <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-emerald-700 bg-lime-300" />
+        <button type="button" onClick={onHome} className="flex shrink-0 items-center gap-2.5 text-left sm:gap-3" aria-label={t(lang, 'brandHome')}>
+          <span aria-hidden="true" className="main-navigation-brand-mark relative grid h-10 w-10 place-items-center overflow-hidden rounded-2xl">
+            <Sprout size={24} strokeWidth={2.2} />
           </span>
-          <span className="hidden leading-tight sm:block">
-            <span className="block text-sm font-extrabold tracking-tight text-emerald-950 sm:text-base">KrishiBondhu</span>
-            <span className={`block text-[10px] font-bold tracking-wide text-emerald-700 ${lang === 'bn' ? 'font-bangla' : ''}`}>{t(lang, 'brandTagline')}</span>
+          <span className="min-w-0 leading-tight">
+            <span className="main-navigation-brand-name block text-sm font-extrabold tracking-tight sm:text-base">KrishiBondhu</span>
+            <span className={`main-navigation-brand-tagline block text-[9px] font-semibold tracking-wide sm:text-[10px] ${lang === 'bn' ? 'font-bangla' : ''}`}>{t(lang, 'brandTagline')}</span>
           </span>
         </button>
 

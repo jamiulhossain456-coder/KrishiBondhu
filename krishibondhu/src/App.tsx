@@ -18,6 +18,7 @@ import { Modal } from './components/ui/Modal';
 import type { ProductRecommendationContext } from './data/agriculturalProducts';
 import BuyerExperience, { createBuyerNavigationItems, type BuyerView } from './pages/BuyerExperience';
 import SiteFooter, { type FooterDestination } from './components/SiteFooter';
+import { FloatingConsultantAssistant } from './components/doctor/ConsultantAssistant';
 
 const AgriculturalMarketplacePage = lazy(() => import('./pages/AgriculturalMarketplacePage'));
 const AppDashboardPage = lazy(() => import('./pages/AppDashboardPage'));
@@ -423,6 +424,7 @@ function ExistingApp() {
       </main>
       {activeTab === 'home' && !authView && <SiteFooter lang={lang} role={currentUser?.role ?? null} showIntroduction onNavigate={navigateFooter} />}
     </div>
+    {!authView && hasUserRole(currentUser, 'farmer') && (activeTab === 'credit' || (activeTab === 'market' && marketSubTab === 'sell')) && <FloatingConsultantAssistant lang={lang} />}
     {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage('')} />}
   </div>;
 }
