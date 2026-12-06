@@ -134,7 +134,7 @@ export default function MainNavigation({
             <LogIn size={14} /><span className="hidden sm:inline">{t(lang, 'loginSignup')}</span>
           </button>}
 
-          {user && <button type="button" onClick={onDemo} aria-label={t(lang, 'demoButton')} title={t(lang, 'demoButton')} className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-2.5 py-2.5 text-xs font-extrabold text-amber-950 shadow-sm transition hover:bg-amber-300 sm:px-3.5">
+          {user && <button type="button" disabled onClick={onDemo} aria-label={t(lang, 'demoButton')} title={t(lang, 'demoButton')} className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full bg-amber-400 px-2.5 py-2.5 text-xs font-extrabold text-amber-950 opacity-80 shadow-sm sm:px-3.5">
             <Zap size={14} fill="currentColor" /><span className="hidden md:inline">{t(lang, 'demoButton')}</span>
           </button>}
 
